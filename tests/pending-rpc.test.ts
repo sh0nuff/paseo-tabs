@@ -14,9 +14,9 @@ test("pickMessage uses the exact format and fallbacks", () => {
   const card = { agentId: "A", letter: "c", what: W.what, action: W.action, minutes: 5, why: W.why, created: "2026-11-26T12:00:00+00:00", picked: false, status: "open" as const };
   assert.equal(
     pickMessage(card),
-    "Picked from the panel: Install the Jellyfin app on the TV. Action: Open Play Store on the TV, search Jellyfin, sign in. About 5 min. Why: The TV can't play the new library without it. (item c)",
+    "Picked from the panel: Install the Jellyfin app on the TV. Action: Open Play Store on the TV, search Jellyfin, sign in. About 5 min. Why: The TV can't play the new library without it. (item c) Tell the user in your first line which tab you are (\"A\") so they can find you.",
   );
-  assert.match(pickMessage({ ...card, action: "", why: "" }), /Action: ask the tab\. About 5 min\. Why: not given\. \(item c\)$/);
+  assert.match(pickMessage({ ...card, action: "", why: "" }), /Action: ask the tab\. About 5 min\. Why: not given\. \(item c\) Tell the user/);
 });
 
 test("doneMessage exact text, and pick with done marks picked", (t) => {
@@ -40,7 +40,7 @@ test("a second pick clears the first and a closed item cannot be picked", (t) =>
   const dir = tempDir(t);
   addItem(dir, "w", "/c", "A", W, T0);
   addItem(dir, "w", "/c", "A", W, T0);
-  assert.match(pendingPickHandler(dir, "w", "A", "a", T0).message, /\(item a\)$/);
+  assert.match(pendingPickHandler(dir, "w", "A", "a", T0).message, /\(item a\) Tell the user/);
   pendingPickHandler(dir, "w", "A", "b", later(1));
   assert.deepEqual(pendingListHandler(dir, "w").items.map((i) => i.picked), [false, true]);
   assert.throws(() => pendingPickHandler(dir, "w", "A", "z", T0), /No item/);
@@ -63,10 +63,10 @@ test("a second pick of the same item succeeds and keeps it picked; unpick clears
   const dir = tempDir(t);
   addItem(dir, "w", "/c", "A", W, T0);
   pendingPickHandler(dir, "w", "A", "a", T0);
-  assert.match(pendingPickHandler(dir, "w", "A", "a", T0).message, /\(item a\)$/);
+  assert.match(pendingPickHandler(dir, "w", "A", "a", T0).message, /\(item a\) Tell the user/);
   assert.deepEqual(pendingUnpickHandler(dir, "w", "A", "a"), { ok: true });
   assert.deepEqual(pendingListHandler(dir, "w").items.map((i) => i.picked), [false]);
-  assert.match(pendingPickHandler(dir, "w", "A", "a", T0).message, /\(item a\)$/);
+  assert.match(pendingPickHandler(dir, "w", "A", "a", T0).message, /\(item a\) Tell the user/);
 });
 
 /** A store folder with 1.x history: an item clock beside it. */
@@ -118,7 +118,7 @@ test("done on an already picked item returns the done message and keeps it picke
   pendingPickHandler(dir, "w", "A", "a", T0);
   assert.match(pendingPickHandler(dir, "w", "A", "a", T0, true).message, /^Done from the panel: .*\(item a\)$/);
   assert.equal(pendingListHandler(dir, "w").items[0].picked, true);
-  assert.match(pendingPickHandler(dir, "w", "A", "a", T0).message, /\(item a\)$/);
+  assert.match(pendingPickHandler(dir, "w", "A", "a", T0).message, /\(item a\) Tell the user/);
   assert.equal(pendingListHandler(dir, "w").items[0].picked, true);
 });
 

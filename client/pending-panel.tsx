@@ -1,11 +1,11 @@
-import { type PluginWorkspacePanelProps, usePaseo, useRpc } from "@getpaseo/plugin/client";
+import { type PluginWorkspacePanelProps, useAgents, usePaseo, useRpc } from "@getpaseo/plugin/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { type PendingCard, pendingEnabled, pendingList, pendingPick, pendingSearch, pendingUnpick } from "../shared/pending-rpc.ts";
 import { waitingLabel } from "./pending-age.ts";
-import { shouldNavigateToOwner, showOwnerLine } from "./pending-owner.ts";
-import { sendPicked } from "./pending-send.ts";
+import { shouldNavigateToOwner, showOwnerLine, siblingMessage, siblingTargets } from "./pending-owner.ts";
+import { sendNow, sendPicked } from "./pending-send.ts";
 
 export function PendingPanel({ theme, layout, workspaceId, navigation }: PluginWorkspacePanelProps) {
   const paseo = usePaseo();
@@ -15,6 +15,7 @@ export function PendingPanel({ theme, layout, workspaceId, navigation }: PluginW
   const checkEnabled = useRpc(pendingEnabled);
   const search = useRpc(pendingSearch);
   const queryClient = useQueryClient();
+  const liveIds = useAgents({ where: (a) => a.workspaceId === workspaceId && a.status !== "closed" }).map((a) => a.id);
   // "sending": the send call is in flight. "sent": the message went out (shown for a few seconds).
   const [queued, setQueued] = useState<Record<string, "sending" | "sent" | undefined>>({});
   // "Mark done" sends, tracked apart from the radio pick so each guards only itself.
@@ -112,22 +113,29 @@ export function PendingPanel({ theme, layout, workspaceId, navigation }: PluginW
       const { message } = await pick({ workspaceId, agentId: card.agentId, letter: card.letter, ...(done ? { done: true } : {}) });
       setState((q) => ({ ...q, [key]: "sending" }));
       void queryClient.invalidateQueries({ queryKey: ["paseo-pending", workspaceId] });
-      const ref = paseo.agents.ref(card.agentId);
-      // A handle's properties may be a snapshot, so read the status from current() after a refresh.
-      const adapter = {
-        status: null as string | null,
-        pendingPermissions: 0,
-        async refresh() {
-          await ref.refresh();
-          const current = ref.current();
-          adapter.status = current?.status ?? null;
-          adapter.pendingPermissions = current?.pendingPermissions?.length ?? 0;
-        },
-        send: (body: string, options?: { activeTurnBehavior: "steer" | "interrupt" }) => ref.send(body, options),
+      const adapterFor = (id: string) => {
+        const ref = paseo.agents.ref(id);
+        // A handle's properties may be a snapshot, so read the status from current() after a refresh.
+        const adapter = {
+          status: null as string | null,
+          pendingPermissions: 0,
+          async refresh() {
+            await ref.refresh();
+            const current = ref.current();
+            adapter.status = current?.status ?? null;
+            adapter.pendingPermissions = current?.pendingPermissions?.length ?? 0;
+          },
+          send: (body: string, options?: { activeTurnBehavior: "steer" | "interrupt" }) => ref.send(body, options),
+        };
+        return adapter;
       };
+      const adapter = adapterFor(card.agentId);
       try {
         await sendPicked(adapter, message, () => unpick({ workspaceId, agentId: card.agentId, letter: card.letter }));
         setState((q) => ({ ...q, [key]: "sent" }));
+        // Tell the other live tabs of the workspace. A failure here never touches the owner's pick.
+        const note = siblingMessage(card, done);
+        for (const id of siblingTargets(liveIds, card.agentId)) void sendNow(adapterFor(id), note).catch(() => {});
         // Show the tab that is acting on the item. Which tab is on screen is not known here, so
         // the owner is always opened; opening the one already shown changes nothing.
         if (navigation?.openAgent && shouldNavigateToOwner(card.agentId, null)) {

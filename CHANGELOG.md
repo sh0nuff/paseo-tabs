@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.1.3
+
+- A pick or "Mark done" also tells the other live tabs of the workspace (one line naming the item, its action and the owning tab), so whichever tab is on screen knows. Only when the workspace has more than one tab. A failed send to a sibling never blocks or unpicks the owner's message.
+- The pick message now ends by asking the owner to say in its first line which tab it is.
+
 ## 2.1.2
 
 - Fix: picking or marking done a card owned by another tab of the workspace now opens that tab, so the reply shows on screen instead of in the background.

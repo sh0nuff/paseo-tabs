@@ -7,3 +7,31 @@ export function shouldNavigateToOwner(ownerId: string, focusedId: string | null)
 export function showOwnerLine(cards: ReadonlyArray<{ agentId: string }>): boolean {
   return new Set(cards.map((c) => c.agentId)).size > 1;
 }
+
+export interface SiblingNote {
+  what: string;
+  action: string;
+  minutes: number;
+  agentTitle?: string;
+  agentId: string;
+}
+
+function trimmed(text: string, fallback: string): string {
+  return (text.trim() || fallback).replace(/\.+$/, "");
+}
+
+/** Text for the other live tabs of the workspace: which item was picked or closed, and who owns it. */
+export function siblingMessage(card: SiblingNote, done: boolean): string {
+  const owner = `This item belongs to tab "${card.agentTitle || card.agentId.slice(0, 7)}" (${card.agentId.slice(0, 7)})`;
+  const head = `${done ? "Done" : "Picked"} from the panel for another tab: ${trimmed(card.what, "untitled")}. Action: ${trimmed(card.action, "ask the tab")}. About ${card.minutes} min. `;
+  return done
+    ? `${head}${owner}; it is closing it. Say in one line that you saw it; don't start the work unless it is yours.`
+    : `${head}${owner}, which is working on it now. Say in one line that you saw it; don't start the work unless it is yours.`;
+}
+
+/** The live tabs to tell: the workspace's open tabs other than the owner, and only when there are two or more tabs. */
+export function siblingTargets(liveIds: readonly string[], ownerId: string): string[] {
+  const all = new Set(liveIds);
+  all.add(ownerId);
+  return all.size < 2 ? [] : [...all].filter((id) => id !== ownerId);
+}

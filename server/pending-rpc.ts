@@ -21,7 +21,8 @@ export function pickMessage(card: PendingCard): string {
     `Picked from the panel: ${sentence(card.what, "untitled")}. ` +
     `Action: ${sentence(card.action, "ask the tab")}. ` +
     `About ${card.minutes} min. ` +
-    `Why: ${sentence(card.why, "not given")}. (item ${card.letter})`
+    `Why: ${sentence(card.why, "not given")}. (item ${card.letter}) ` +
+    `Tell the user in your first line which tab you are ("${card.agentTitle ?? card.agentId.slice(0, 7)}") so they can find you.`
   );
 }
 
@@ -37,6 +38,11 @@ function openWaiting(items: PendingItem[]): PendingItem[] {
   return items.filter((i) => i.kind === "waiting" && i.status === "open").sort(byCreated);
 }
 
+function titleOf(home: string | undefined, agentId: string): string {
+  const found = home ? loadState(home).agents.find((a) => a.id === agentId)?.title?.trim() : undefined;
+  return found || agentId.slice(0, 7);
+}
+
 /** Open items with the owning tab's title (from Paseo state when home is given), else its short id. */
 export function pendingListHandler(dir: string, workspaceId: string, home?: string): { items: PendingCard[] } {
   const titles = new Map<string, string>();
@@ -46,9 +52,10 @@ export function pendingListHandler(dir: string, workspaceId: string, home?: stri
   };
 }
 
-export function pendingPickHandler(dir: string, workspaceId: string, agentId: string, letter: string, now: Date, done = false): { message: string } {
+export function pendingPickHandler(dir: string, workspaceId: string, agentId: string, letter: string, now: Date, done = false, home?: string): { message: string } {
   const item = setPicked(dir, workspaceId, agentId, letter, now);
-  return { message: done ? doneMessage(toCard(item)) : pickMessage(toCard(item)) };
+  const card = { ...toCard(item), agentTitle: titleOf(home, agentId) };
+  return { message: done ? doneMessage(card) : pickMessage(card) };
 }
 
 export function pendingUnpickHandler(dir: string, workspaceId: string, agentId: string, letter: string): { ok: boolean } {
