@@ -37,8 +37,13 @@ function openWaiting(items: PendingItem[]): PendingItem[] {
   return items.filter((i) => i.kind === "waiting" && i.status === "open").sort(byCreated);
 }
 
-export function pendingListHandler(dir: string, workspaceId: string): { items: PendingCard[] } {
-  return { items: openWaiting(readPending(dir, workspaceId).items).map(toCard) };
+/** Open items with the owning tab's title (from Paseo state when home is given), else its short id. */
+export function pendingListHandler(dir: string, workspaceId: string, home?: string): { items: PendingCard[] } {
+  const titles = new Map<string, string>();
+  if (home) for (const a of loadState(home).agents) if (a.title?.trim()) titles.set(a.id, a.title.trim());
+  return {
+    items: openWaiting(readPending(dir, workspaceId).items).map((i) => ({ ...toCard(i), agentTitle: titles.get(i.agentId) ?? i.agentId.slice(0, 7) })),
+  };
 }
 
 export function pendingPickHandler(dir: string, workspaceId: string, agentId: string, letter: string, now: Date, done = false): { message: string } {

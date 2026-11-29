@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.1.2
+
+- Fix: picking or marking done a card owned by another tab of the workspace now opens that tab, so the reply shows on screen instead of in the background.
+- When more than one tab of the workspace has open items, each card shows "Tab: <title>". `pending.list` cards carry `agentTitle` (the tab title, else its short id).
+
 ## 2.1.1
 
 - Fix: the plugin failed to load because node-only helpers sat in `shared/`, which Paseo bundles for the app. They now live in `server/`.

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { type PendingCard, pendingEnabled, pendingList, pendingPick, pendingSearch, pendingUnpick } from "../shared/pending-rpc.ts";
 import { waitingLabel } from "./pending-age.ts";
+import { shouldNavigateToOwner, showOwnerLine } from "./pending-owner.ts";
 import { sendPicked } from "./pending-send.ts";
 
 export function PendingPanel({ theme, layout, workspaceId, navigation }: PluginWorkspacePanelProps) {
@@ -127,6 +128,15 @@ export function PendingPanel({ theme, layout, workspaceId, navigation }: PluginW
       try {
         await sendPicked(adapter, message, () => unpick({ workspaceId, agentId: card.agentId, letter: card.letter }));
         setState((q) => ({ ...q, [key]: "sent" }));
+        // Show the tab that is acting on the item. Which tab is on screen is not known here, so
+        // the owner is always opened; opening the one already shown changes nothing.
+        if (navigation?.openAgent && shouldNavigateToOwner(card.agentId, null)) {
+          try {
+            navigation.openAgent({ agentId: card.agentId, ...(navigation.supportsFocusHost ? { focusHost: true } : {}) });
+          } catch {
+            // Navigation is a courtesy; the message is already sent.
+          }
+        }
         setTimeout(() => setState((q) => ({ ...q, [key]: q[key] === "sent" ? undefined : q[key] })), 4000);
       } catch (error) {
         setFailure(error, key);
@@ -200,6 +210,7 @@ export function PendingPanel({ theme, layout, workspaceId, navigation }: PluginW
   }
 
   const items = query.data.items;
+  const ownerLine = showOwnerLine(items);
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <Text style={styles.header}>{`Waiting on you · ${items.length}`}</Text>
@@ -220,6 +231,7 @@ export function PendingPanel({ theme, layout, workspaceId, navigation }: PluginW
               <View style={[styles.radio, card.picked || waiting ? styles.radioOn : null]} />
               <View style={styles.body}>
                 <Text style={styles.what}>{card.what}</Text>
+                {ownerLine ? <Text style={styles.line}>{`Tab: ${card.agentTitle || card.agentId.slice(0, 7)}`}</Text> : null}
                 <Text style={styles.line}>{`Action: ${card.action || "ask the tab"}`}</Text>
                 <Text style={styles.line}>{`About ${card.minutes} min`}</Text>
                 <Text style={styles.line}>{waitingLabel(card.created, new Date())}</Text>

@@ -3,6 +3,8 @@ import { z } from "zod";
 
 export const pendingCard = z.object({
   agentId: z.string(),
+  /** The owning tab's title, or its short id. Set by pending.list. */
+  agentTitle: z.string().optional(),
   letter: z.string(),
   what: z.string(),
   action: z.string(),

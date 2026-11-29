@@ -4,7 +4,7 @@ import { addItem } from "../server/pending-store.ts";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pendingEnabledHandler, pendingListHandler, pendingPickHandler, pendingSearchHandler, pendingUnpickHandler, doneMessage, pickMessage, storeMode } from "../server/pending-rpc.ts";
-import { makeHome, tempDir, writeWorkspaces } from "./helpers.ts";
+import { makeHome, tempDir, writeAgent, writeWorkspaces } from "./helpers.ts";
 
 const T0 = new Date("2026-11-26T12:00:00.000Z");
 const later = (m: number) => new Date(T0.getTime() + m * 60000);
@@ -120,4 +120,14 @@ test("done on an already picked item returns the done message and keeps it picke
   assert.equal(pendingListHandler(dir, "w").items[0].picked, true);
   assert.match(pendingPickHandler(dir, "w", "A", "a", T0).message, /\(item a\)$/);
   assert.equal(pendingListHandler(dir, "w").items[0].picked, true);
+});
+
+test("list cards carry agentTitle from Paseo state, else the short id", (t) => {
+  const dir = tempDir(t);
+  const home = makeHome(tempDir(t));
+  writeAgent(home, { id: "82d250c1-aaaa", cwd: "/c", title: "Plugin work" });
+  addItem(dir, "w", "/c", "82d250c1-aaaa", W, T0);
+  addItem(dir, "w", "/c", "437d1c9e-bbbb", W, later(1));
+  assert.deepEqual(pendingListHandler(dir, "w", home).items.map((i) => i.agentTitle), ["Plugin work", "437d1c9"]);
+  assert.equal(pendingListHandler(dir, "w").items[0].agentTitle, "82d250c");
 });

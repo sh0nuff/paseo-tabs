@@ -91,7 +91,7 @@ export default function contribute(server: PluginServerContext) {
     pendingOn() ? storeLines(home, pendingDir(process.env), new Date(), display) : workspaceLines(home, new Date(), display, clock),
   );
   server.handle(tabsLines, () => ({ lines: lines() }));
-  server.handle(pendingList, ({ workspaceId }) => pendingListHandler(store, workspaceId));
+  server.handle(pendingList, ({ workspaceId }) => pendingListHandler(store, workspaceId, home));
   server.handle(pendingPick, ({ workspaceId, agentId, letter, done }) => pendingPickHandler(store, workspaceId, agentId, letter, new Date(), done === true));
   server.handle(pendingUnpick, ({ workspaceId, agentId, letter }) => pendingUnpickHandler(store, workspaceId, agentId, letter));
   server.handle(pendingEnabled, () => pendingEnabledHandler(store, saved()));
