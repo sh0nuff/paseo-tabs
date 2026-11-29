@@ -141,8 +141,8 @@ test("an unwritable log never blocks", async (t) => {
   assert.equal(await run(h, {}), undefined);
 });
 
-test("the setting defaults to log with the cut-over marker, off without, and a saved value wins", (t) => {
-  assert.equal(resolveOneTab({}, { cutover: true }), "log");
+test("the setting defaults to on with the cut-over marker, off without, and a saved value wins", (t) => {
+  assert.equal(resolveOneTab({}, { cutover: true }), "on");
   assert.equal(resolveOneTab({}, { cutover: false }), "off");
   assert.equal(resolveOneTab({ oneTabPerWorkspace: "off" }, { cutover: true }), "off");
   assert.equal(resolveOneTab({ oneTabPerWorkspace: "on" }, { cutover: false }), "on");
@@ -150,6 +150,6 @@ test("the setting defaults to log with the cut-over marker, off without, and a s
   mkdirSync(dir, { recursive: true });
   assert.equal(oneTabFor(dir, {}), "off");
   writeFileSync(join(dir, "cutover"), "");
-  assert.equal(oneTabFor(dir, {}), "log");
+  assert.equal(oneTabFor(dir, {}), "on");
   assert.equal(oneTabFor(dir, { oneTabPerWorkspace: "off" }), "off");
 });

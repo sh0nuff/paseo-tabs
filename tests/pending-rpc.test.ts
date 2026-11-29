@@ -86,8 +86,8 @@ test("pending.enabled: a 1.x install is off until the cutover marker, which also
   const dir = legacyStore(tempDir(t));
   assert.deepEqual(pendingEnabledHandler(dir), { enabled: false, mode: "tabs-md", autoArchive: false, oneTabPerWorkspace: "off" });
   writeFileSync(join(dir, "cutover"), "");
-  assert.deepEqual(pendingEnabledHandler(dir), { enabled: true, mode: "pending", autoArchive: true, oneTabPerWorkspace: "log" });
-  assert.deepEqual(pendingEnabledHandler(dir, { autoArchive: false }), { enabled: true, mode: "pending", autoArchive: false, oneTabPerWorkspace: "log" });
+  assert.deepEqual(pendingEnabledHandler(dir), { enabled: true, mode: "pending", autoArchive: true, oneTabPerWorkspace: "on" });
+  assert.deepEqual(pendingEnabledHandler(dir, { autoArchive: false }), { enabled: true, mode: "pending", autoArchive: false, oneTabPerWorkspace: "on" });
 });
 
 test("storeMode: the marker forces it on, else the saved mode, else pendingStore, else no 1.x history", (t) => {

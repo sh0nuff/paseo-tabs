@@ -216,7 +216,7 @@ test("a 1.x install gets the pending tools only after cut-over, which also turns
   // The marker is read at each open, so no restart is needed.
   const claude = await hook({ request: { provider: "claude", tools: [] } });
   assert.deepEqual(claude?.tools.map((x) => x.name), ["pending_add", "pending_update", "pending_done", "pending_list", "pending_find"]);
-  assert.deepEqual(await handlers.get("pending.enabled")!({}), { enabled: true, mode: "pending", autoArchive: true, oneTabPerWorkspace: "log" });
+  assert.deepEqual(await handlers.get("pending.enabled")!({}), { enabled: true, mode: "pending", autoArchive: true, oneTabPerWorkspace: "on" });
   for (const name of ["pending.unpick", "pending.enabled"]) assert.ok(handlers.has(name), name);
 });
 

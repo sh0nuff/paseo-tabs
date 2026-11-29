@@ -86,13 +86,13 @@ export function resolveAutoArchive(saved, { cutover }) {
   return cutover;
 }
 
-/** One chat tab per workspace: "off", "log" (log only) or "on". A saved value wins, else "log" after a 1.x cut-over, else "off". */
+/** One chat tab per workspace: "off", "log" (log only) or "on". A saved value wins, else "on" after a 1.x cut-over, else "off". */
 export function resolveOneTab(saved, { cutover }) {
   const v = saved && saved.oneTabPerWorkspace;
   if (v === "off" || v === "log" || v === "on") return v;
   if (v === true) return "on";
   if (v === false) return "off";
-  return cutover ? "log" : "off";
+  return cutover ? "on" : "off";
 }
 
 /** The mode in force for the store folder `dir`, with `saved` settings (read from disk when omitted). */
