@@ -1,6 +1,6 @@
 # paseo-tabs
 
-paseo-tabs adds a Pending panel to [Paseo](https://paseo.sh): one list per workspace of everything its Claude tabs are waiting on you for. Each tab keeps its own items current with a few agent tools, so you can see what needs you without scrolling back through every chat, pick the next item with one tap, and tell a tab an item is done.
+paseo-tabs adds a Pending panel to [Paseo](https://paseo.sh): one list per workspace of everything its agent tabs are waiting on you for. Each tab keeps its own items current with a few agent tools, so you can see what needs you without scrolling back through every chat, pick the next item with one tap, and tell a tab an item is done.
 
 <img src="assets/panel.png" width="560" alt="The Pending panel">
 
@@ -13,7 +13,7 @@ Each card in the panel shows four lines:
 
 Tap a card to pick it: the tab gets a message starting `Picked from the panel:` and starts on it with you. "Mark done" under a card tells the tab you finished it; the tab checks what it can and closes the item. A search box under the cards finds open items in every workspace and opens the workspace you tap. Each workspace's row in Paseo's sidebar also gets a line with its most urgent tab and the first item waiting on you.
 
-The repository holds two plugins. The Paseo plugin is all you need, and works with any agent provider (Claude Code, Codex, OpenCode and the rest): it gives every tab the pending tools and the rule, and shows the panel and the sidebar line. The Claude Code plugin is optional extras for Claude tabs: a reminder of the tab's open items before each message, and an end-of-turn check.
+The repository holds two plugins. The Paseo plugin is all you need, and works with any agent provider (Claude Code, Codex, OpenCode and the rest): it gives every tab the pending tools and the rule, and shows the panel and the sidebar line. The Claude Code plugin is optional extras for Claude Code tabs: a reminder of the tab's open items before each message, and an end-of-turn check.
 
 ## Install
 
@@ -25,7 +25,7 @@ Install the Paseo plugin from a shell on the machine that runs the Paseo daemon:
 paseo plugin install github:sh0nuff/paseo-tabs
 ```
 
-That is enough. Optionally, for the extras on Claude tabs, install the Claude Code plugin, inside Claude Code on the same machine:
+That is enough. Optionally, for the extras on Claude Code tabs, install the Claude Code plugin, inside Claude Code on the same machine:
 
 ```
 /plugin marketplace add sh0nuff/paseo-tabs
@@ -61,7 +61,7 @@ Every tab, whatever its provider, gets five tools:
 | `pending_list` | Lists the tab's open items. |
 | `pending_find` | Finds other tabs to hand work to, live ones and ones whose workspace was archived in the last 30 days, by words from the workspace or tab name or an ID prefix. |
 
-The rule each tab gets (its text is in [server/rules.mjs](server/rules.mjs)) asks it to say every ask in full in the chat and add it to the panel at once, close items the moment there is evidence they are done, and never add an item it can check itself. On Claude tabs with the optional Claude Code plugin, two hooks back this up: before each of your messages the tab sees its open items and is asked to reconcile them, and a tab that did real work in a turn without touching its list is stopped once and asked to reconcile before it finishes.
+The rule each tab gets (its text is in [server/rules.mjs](server/rules.mjs)) asks it to say every ask in full in the chat and add it to the panel at once, close items the moment there is evidence they are done, and never add an item it can check itself. On Claude Code tabs with the optional Claude Code plugin, two hooks back this up: before each of your messages the tab sees its open items and is asked to reconcile them, and a tab that did real work in a turn without touching its list is stopped once and asked to reconcile before it finishes.
 
 Messages from the panel:
 
@@ -91,7 +91,7 @@ Find these in Paseo under Settings, Plugins, Tabs.
 | Overdue after | How long an item may wait on you, unchanged, before its tab's dot turns red | 1 week |
 | Palette | The dot colours: Standard, Catppuccin, Gruvbox or Nord | Standard |
 | Workspace order, Remove finished items | TABS.md file mode only | Newest first, On |
-| One chat tab per workspace | Off, Log only or On. On refuses to start a second chat tab in a workspace that already has a live one: "This workspace already has a chat tab. Start a fresh workspace with a single tab for a new task." Never applies to the first tab, subagents, background agents, archived or closed tabs, or a request with `tabs/allow-extra-tab: "true"` in its metadata or labels; an error in the guard allows the creation. Log only refuses nothing and appends one JSON line per create request in a workspace with a live tab to `one-tab.log` in the plugin's state folder (request and config key names, labels, metadata, parent detected, decision). `PASEO_TABS_ONE_TAB_DRY_RUN=1` makes On behave like Log only | Off (On for installs migrated from 1.x with the cut-over marker). Choose Log only to watch what it would refuse without blocking anything |
+| One chat tab per workspace | Off, Log only or On. On refuses to start a second chat tab in a workspace that already has a live one: "This workspace already has a chat tab. Start a fresh workspace with a single tab for a new task." Never applies to the first tab of a workspace, archived or closed tabs, or a request with `tabs/allow-extra-tab: "true"` in its metadata; an error in the guard allows the creation. Paseo does not tell the plugin whether a new tab is a subagent, so tabs started by an agent or a schedule in an occupied workspace are refused too (start them in their own workspace). Log only refuses nothing and appends one JSON line per create request in a workspace with a live tab to `one-tab.log` in the plugin's state folder (request and config key names, labels, metadata, parent detected, decision). `PASEO_TABS_ONE_TAB_DRY_RUN=1` makes On behave like Log only | Off (On for installs migrated from 1.x with the cut-over marker). Choose Log only to watch what it would refuse without blocking anything |
 
 **Auto-archive in detail.** With it on, a workspace is archived only when every pending item in it is closed and nothing has moved for 10 minutes: no message, no item change, no typing in a message box in the last 3 minutes and no voice dictation in the last 5. Pinned workspaces, and ones a schedule or heartbeat targets, are never archived. The tab's Stop hook asks for the closing line and schedules the archive (with `systemd-run --user` where it exists, else a background timer); a sweep in the daemon every 5 minutes covers tabs whose hook never loaded. A new `waiting` item for a tab whose workspace was archived restores the workspace; a plain message runs the tab but leaves the workspace archived. With it off, none of this runs and the rule just asks the tab to end with "Nothing further waiting on you."
 
@@ -120,7 +120,8 @@ With the marker, `TABS.md` is kept as a read-only view of the store for 7 days, 
 ## Requirements and limits
 
 - Paseo 0.17.0 or later, daemon and app. The panel and the agent tools need it.
-- Claude Code tabs get the tools and the rule. Tabs from other providers get no tools; their items never show.
+- Every provider gets the pending tools and the rule, attached by the Paseo plugin through Paseo's hooks. A provider that cannot take tools still gets the rule and can use the command-line helper. The per-message reminder and the end-of-turn check are Claude Code extras; archiving is done by the Paseo plugin's own sweep for every provider.
+- Verified end to end with Claude tabs; other providers receive the same tools and rule through Paseo's hooks but have had less testing, so report problems.
 - The plugin cannot open the panel beside a chat or split the view for you. Open it from the Command Center.
 - Typing is detected from Paseo's message boxes. On a phone, it is seen only while a workspace's row is on screen in the sidebar, or while the message box is open.
 - Voice dictation is detected from the daemon's log, for all workspaces at once, so dictating anywhere holds every auto-archive back for 5 minutes.

@@ -1,4 +1,4 @@
-// Agent tools: each Claude tab writes its own pending items into the
+// Agent tools: each agent tab writes its own pending items into the
 // per-workspace store. Every change goes through pending-store.ts.
 
 import { z } from "zod";

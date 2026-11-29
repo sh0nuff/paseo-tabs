@@ -92,7 +92,7 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
       <SettingsSection title="Tabs">
         <SettingsSelect
           label="Mode"
-          hint="Pending panel: each Claude tab keeps its items with the pending tools, and the panel shows them. TABS.md file: the 1.x checklist file in each repo. A 1.x install keeps TABS.md until you switch; once a 1.x cut-over marker exists the Pending panel stays on."
+          hint="Pending panel: each agent tab keeps its items with the pending tools, and the panel shows them. TABS.md file: the 1.x checklist file in each repo. A 1.x install keeps TABS.md until you switch; once a 1.x cut-over marker exists the Pending panel stays on."
           value={mode}
           options={MODES}
           disabled={settings.saving}
@@ -107,7 +107,7 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
         />
         <SettingsSelect
           label="One chat tab per workspace"
-          hint="On refuses to start a second chat tab in a workspace that already has one, so the Pending panel always knows which tab is in front. Subagents and background agents are not affected. Log only refuses nothing and records each creation in a workspace with a live tab to one-tab.log in the plugin's state folder. Log only after a 1.x cut-over, off on a fresh install."
+          hint="On refuses to start a second chat tab in a workspace that already has one, so the Pending panel always knows which tab is in front. Paseo does not tell the plugin whether a new tab is a subagent, so tabs started by an agent or a schedule in a workspace with a live tab are refused too. Log only refuses nothing and records each creation in a workspace with a live tab to one-tab.log in the plugin's state folder. On after a 1.x cut-over, off on a fresh install."
           value={oneTab}
           options={ONE_TAB}
           disabled={settings.saving}
@@ -122,7 +122,7 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
         />
         <SettingsSwitch
           label="Status dots"
-          hint="A dot before each open tab: red when something has waited on you too long, orange when something waits on you, blue when only Claude has next steps, a tick when nothing is open."
+          hint="A dot before each open tab: red when something has waited on you too long, orange when something waits on you, blue when only the tab's own next steps are open, a tick when nothing is open."
           value={values.statusDots}
           disabled={settings.saving}
           onValueChange={(statusDots) => void save({ statusDots })}

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.2.1
+
+- Settings text and README for "One chat tab per workspace" now say plainly that tabs started by an agent or a schedule in an occupied workspace are refused too, since Paseo does not say which new tabs are subagents.
+- New screenshot of the Pending panel.
+- Wording: README, OVERVIEW, settings text and plugin descriptions now say the Paseo plugin gives every provider the tools and the rule, and that Claude is only needed for the optional Claude Code extras. README no longer says other providers get no tools, and states that Claude tabs are the best tested.
+
 ## 2.2.0
 
 - New setting "One chat tab per workspace" (`oneTabPerWorkspace`: Off, Log only, On). When On, creating a second top-level agent in a workspace that already has a live one fails with "This workspace already has a chat tab. Start a fresh workspace with a single tab for a new task." (an `agent.create.before` hook). Default: On when the 1.x cut-over marker exists, Off on a fresh install; a saved value wins, so anyone can choose Log only instead. Log only (and On) append one JSON line per create request in a workspace with a live tab to `<state>/paseo-tabs/one-tab.log`: the request and config key names, labels and metadata seen, whether a parent was detected, and the decision. Log only refuses nothing.
