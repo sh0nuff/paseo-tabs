@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.2.0
+
+- New setting "One chat tab per workspace" (`oneTabPerWorkspace`: Off, Log only, On). When On, creating a second top-level agent in a workspace that already has a live one fails with "This workspace already has a chat tab. Start a fresh workspace with a single tab for a new task." (an `agent.create.before` hook). Default: Log only when the 1.x cut-over marker exists, Off on a fresh install; a saved value wins. Log only (and On) append one JSON line per create request in a workspace with a live tab to `<state>/paseo-tabs/one-tab.log`: the request and config key names, labels and metadata seen, whether a parent was detected, and the decision. Log only refuses nothing.
+- Never refused: the first agent of a workspace, subagents (a parent in the request), background agents, requests carrying `tabs/allow-extra-tab: "true"` in metadata or labels, requests with no or an unknown workspace. Archived and closed agents do not count. Any error in the guard allows the creation.
+- `PASEO_TABS_ONE_TAB_DRY_RUN=1` makes On behave like Log only.
+
 ## 2.1.3
 
 - A pick or "Mark done" also tells the other live tabs of the workspace (one line naming the item, its action and the owning tab), so whichever tab is on screen knows. Only when the workspace has more than one tab. A failed send to a sibling never blocks or unpicks the owner's message.

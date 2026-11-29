@@ -18,6 +18,11 @@ const MODES: { label: string; value: "pending" | "tabs-md" }[] = [
   { label: "Pending panel", value: "pending" },
   { label: "TABS.md file (1.x, legacy)", value: "tabs-md" },
 ];
+const ONE_TAB: { label: string; value: "off" | "log" | "on" }[] = [
+  { label: "Off", value: "off" },
+  { label: "Log only", value: "log" },
+  { label: "On", value: "on" },
+];
 const ORDERS: { label: string; value: DisplayValues["workspaceOrder"] }[] = [
   { label: "Newest first", value: "newest" },
   { label: "Latest message first", value: "latestMessage" },
@@ -28,7 +33,7 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
   // The mode and auto-archive in force, worked out by the daemon when they were never saved.
   // Plain state rather than a query, so this screen needs nothing from the host but the RPC.
   const checkEnabled = useRpc(pendingEnabled);
-  const [effective, setEffective] = useState<{ mode?: "pending" | "tabs-md"; autoArchive?: boolean } | null>(null);
+  const [effective, setEffective] = useState<{ mode?: "pending" | "tabs-md"; autoArchive?: boolean; oneTabPerWorkspace?: "off" | "log" | "on" } | null>(null);
   const refreshEffective = useCallback(() => {
     checkEnabled({}).then(setEffective, () => setEffective(null));
   }, [checkEnabled]);
@@ -79,6 +84,7 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
   };
   const mode = effective?.mode ?? values.mode ?? "pending";
   const autoArchive = effective?.autoArchive ?? values.autoArchive ?? false;
+  const oneTab = effective?.oneTabPerWorkspace ?? values.oneTabPerWorkspace ?? "off";
   const legacy = mode === "tabs-md";
 
   return (
@@ -98,6 +104,14 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
           value={autoArchive}
           disabled={settings.saving || legacy}
           onValueChange={(next) => void save({ autoArchive: next })}
+        />
+        <SettingsSelect
+          label="One chat tab per workspace"
+          hint="On refuses to start a second chat tab in a workspace that already has one, so the Pending panel always knows which tab is in front. Subagents and background agents are not affected. Log only refuses nothing and records each creation in a workspace with a live tab to one-tab.log in the plugin's state folder. Log only after a 1.x cut-over, off on a fresh install."
+          value={oneTab}
+          options={ONE_TAB}
+          disabled={settings.saving}
+          onValueChange={(next) => void save({ oneTabPerWorkspace: next as DisplayValues["oneTabPerWorkspace"] })}
         />
         <SettingsSwitch
           label="Open the Pending panel in new workspaces"

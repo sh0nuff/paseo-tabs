@@ -11,6 +11,7 @@
 //     keeps "tabs-md", so an upgrade changes nothing until the user switches.
 //   - Otherwise (a fresh install) "pending".
 //
+// One tab per workspace (`oneTabPerWorkspace`) follows the same rule as auto-archive.
 // Auto-archive: a saved `autoArchive` setting wins; otherwise it is on only when the
 // cut-over marker exists, so installs migrated from 1.x keep archiving as before.
 
@@ -85,6 +86,15 @@ export function resolveAutoArchive(saved, { cutover }) {
   return cutover;
 }
 
+/** One chat tab per workspace: "off", "log" (log only) or "on". A saved value wins, else "log" after a 1.x cut-over, else "off". */
+export function resolveOneTab(saved, { cutover }) {
+  const v = saved && saved.oneTabPerWorkspace;
+  if (v === "off" || v === "log" || v === "on") return v;
+  if (v === true) return "on";
+  if (v === false) return "off";
+  return cutover ? "log" : "off";
+}
+
 /** The mode in force for the store folder `dir`, with `saved` settings (read from disk when omitted). */
 export function modeFor(dir, saved, env = process.env) {
   return resolveMode(saved ?? savedSettings(env), { cutover: hasCutover(dir), legacy: hasLegacyHistory(dir) });
@@ -92,6 +102,10 @@ export function modeFor(dir, saved, env = process.env) {
 
 export function autoArchiveFor(dir, saved, env = process.env) {
   return resolveAutoArchive(saved ?? savedSettings(env), { cutover: hasCutover(dir) });
+}
+
+export function oneTabFor(dir, saved, env = process.env) {
+  return resolveOneTab(saved ?? savedSettings(env), { cutover: hasCutover(dir) });
 }
 
 function isPluginRoot(dir) {

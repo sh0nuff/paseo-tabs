@@ -58,6 +58,7 @@ test("loadState reads agents and workspaces", (t) => {
       lastUserMessageAt: null,
       updatedAt: null,
       lastActivityAt: null,
+      status: "idle",
       parentAgentId: null,
     },
   ]);

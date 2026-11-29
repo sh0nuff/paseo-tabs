@@ -3,7 +3,7 @@
 
 import type { PendingCard } from "../shared/pending-rpc.ts";
 import { loadState } from "./paseo-state.ts";
-import { autoArchiveFor, cutoverPath, modeFor, type SavedSettings } from "./install-state.mjs";
+import { oneTabFor, autoArchiveFor, cutoverPath, modeFor, type SavedSettings } from "./install-state.mjs";
 import { allFiles, clearPicked, readPending, setPicked, type PendingItem } from "./pending-store.ts";
 
 function toCard(item: PendingItem): PendingCard {
@@ -79,7 +79,7 @@ export function storeMode(display: SavedSettings, dir: string): boolean {
 /** The mode and auto-archive in force, for the panel and the settings screen. */
 export function pendingEnabledHandler(dir: string, display: SavedSettings = {}) {
   const mode = modeFor(dir, display);
-  return { enabled: mode === "pending", mode, autoArchive: autoArchiveFor(dir, display) };
+  return { enabled: mode === "pending", mode, autoArchive: autoArchiveFor(dir, display), oneTabPerWorkspace: oneTabFor(dir, display) };
 }
 
 export function pendingSearchHandler(dir: string, home: string, query: string) {

@@ -61,6 +61,8 @@ export interface DisplayOptions {
   mode?: "pending" | "tabs-md";
   /** Archive a workspace once nothing waits on the user; unset means on only after a 1.x cut-over. */
   autoArchive?: boolean;
+  /** One chat tab per workspace: off, log only, or on; unset means log after a 1.x cut-over, else off. */
+  oneTabPerWorkspace?: "off" | "log" | "on";
 }
 
 export const DEFAULT_DISPLAY: DisplayOptions = {

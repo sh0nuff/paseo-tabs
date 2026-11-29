@@ -49,6 +49,7 @@ export const pendingEnabled = defineRpc({
     enabled: z.boolean(),
     mode: z.enum(["pending", "tabs-md"]).optional(),
     autoArchive: z.boolean().optional(),
+    oneTabPerWorkspace: z.enum(["off", "log", "on"]).optional(),
   }),
 });
 

@@ -15,6 +15,8 @@ export interface AgentRecord {
   provider: string;
   createdAt: string;
   archivedAt: string | null;
+  /** Paseo's last recorded status ("closed", "idle", "running", ...), or null. */
+  status?: string | null;
   lastUserMessageAt: string | null;
   /** When Paseo last rewrote the record. */
   updatedAt: string | null;
@@ -97,6 +99,7 @@ export function loadState(home: string): PaseoState {
       provider: text(raw.provider) ?? "",
       createdAt: text(raw.createdAt) ?? "",
       archivedAt: text(raw.archivedAt),
+      status: text(raw.lastStatus),
       lastUserMessageAt: text(raw.lastUserMessageAt),
       updatedAt: text(raw.updatedAt),
       lastActivityAt: text(raw.lastActivityAt),

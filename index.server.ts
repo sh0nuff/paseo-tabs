@@ -8,6 +8,8 @@ import { paseoHome } from "./server/paseo-state.ts";
 import { pendingEnabledHandler, storeMode, pendingListHandler, pendingPickHandler, pendingSearchHandler, pendingUnpickHandler } from "./server/pending-rpc.ts";
 import { pendingDir } from "./server/pending-store.ts";
 import { pendingTools, pendingToolsHook } from "./server/pending-tools.ts";
+import { join } from "node:path";
+import { oneTabHook } from "./server/one-tab.ts";
 import { ruleHook } from "./server/rule-hook.ts";
 import { DEFAULT_DISPLAY, type DisplayOptions } from "./server/tabs-file.ts";
 import { cachedFor, workspaceLines } from "./server/tabs-lines.ts";
@@ -15,7 +17,7 @@ import { listTabs } from "./server/tabs-list.ts";
 import { storeLines, storeTabRows } from "./server/pending-lines.ts";
 import { type Watcher, startWatcher } from "./server/watcher.ts";
 import { displaySettings } from "./shared/settings.ts";
-import { autoArchiveFor, modeFor, savedSettings } from "./server/install-state.mjs";
+import { oneTabFor, autoArchiveFor, modeFor, savedSettings } from "./server/install-state.mjs";
 import { buildRule } from "./server/rules.mjs";
 import { pendingEnabled, pendingList, pendingPick, pendingSearch, pendingUnpick } from "./shared/pending-rpc.ts";
 import { panelOpenClaim } from "./shared/auto-open-rpc.ts";
@@ -32,8 +34,8 @@ export default function contribute(server: PluginServerContext) {
   // Only the switches that pick the mode are taken from it; the rest wait for Paseo's checked values.
   const saved = (): DisplayOptions => {
     if (loaded) return display;
-    const { mode, autoArchive, pendingStore } = savedSettings(process.env);
-    return { ...DEFAULT_DISPLAY, mode: mode === "pending" || mode === "tabs-md" ? mode : undefined, autoArchive, pendingStore };
+    const { mode, autoArchive, pendingStore, oneTabPerWorkspace } = savedSettings(process.env);
+    return { ...DEFAULT_DISPLAY, mode: mode === "pending" || mode === "tabs-md" ? mode : undefined, autoArchive, pendingStore, oneTabPerWorkspace: typeof oneTabPerWorkspace === "string" ? oneTabPerWorkspace : undefined };
   };
   const clock = new ItemClock(clockPath(process.env, home));
   let watcher: Watcher | null = null;
@@ -79,6 +81,12 @@ export default function contribute(server: PluginServerContext) {
   server.addHook(
     "agent.open.before",
     ruleHook((agentId, cwd) => buildRule({ agentId, cwd, env: process.env, saved: saved() })),
+  );
+
+  // Refuses a second chat tab in a workspace (see server/one-tab.ts); checked at use time.
+  server.addHook(
+    "agent.create.before",
+    oneTabHook({ mode: () => oneTabFor(store, saved()), home, logFile: join(tabsStateDir(process.env), "one-tab.log"), dryRun: () => process.env.PASEO_TABS_ONE_TAB_DRY_RUN === "1" }),
   );
 
   server.handle(tabsList, ({ workspaceId }) => ({

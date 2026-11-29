@@ -176,7 +176,7 @@ test("a fresh install: pending tools for Claude agents at once, no TABS.md writt
   assert.equal(codex?.tools.length, 5);
   assert.match(codex?.appendSystemPrompt?.[0] ?? "", /pending_add/);
   assert.equal(codex?.env.PASEO_TABS_RULE_APPENDED, "1");
-  assert.deepEqual(await handlers.get("pending.enabled")!({}), { enabled: true, mode: "pending", autoArchive: false });
+  assert.deepEqual(await handlers.get("pending.enabled")!({}), { enabled: true, mode: "pending", autoArchive: false, oneTabPerWorkspace: "off" });
   assert.equal(existsSync(join(repo, "TABS.md")), false);
   assert.equal(existsSync(join(root, "state", "paseo-tabs")), false);
 });
@@ -191,7 +191,7 @@ test("a saved autoArchive true turns auto-archive on for a fresh install", async
     await cleanup?.();
   });
   await sleep(20);
-  assert.deepEqual(await handlers.get("pending.enabled")!({}), { enabled: true, mode: "pending", autoArchive: true });
+  assert.deepEqual(await handlers.get("pending.enabled")!({}), { enabled: true, mode: "pending", autoArchive: true, oneTabPerWorkspace: "off" });
 });
 
 test("a 1.x install gets the pending tools only after cut-over, which also turns auto-archive on", async (t) => {
@@ -209,13 +209,36 @@ test("a 1.x install gets the pending tools only after cut-over, which also turns
   await sleep(20);
   const hook = hooks.get("agent.open.before") as (a: { request: unknown }) => Promise<{ tools: { name: string }[] } | undefined>;
   assert.equal(await hook({ request: { provider: "claude", tools: [] } }), undefined);
-  assert.deepEqual(await handlers.get("pending.enabled")!({}), { enabled: false, mode: "tabs-md", autoArchive: false });
+  assert.deepEqual(await handlers.get("pending.enabled")!({}), { enabled: false, mode: "tabs-md", autoArchive: false, oneTabPerWorkspace: "off" });
   const store = join(root, "state", "paseo-tabs", "pending");
   mkdirSync(store, { recursive: true });
   writeFileSync(join(store, "cutover"), "");
   // The marker is read at each open, so no restart is needed.
   const claude = await hook({ request: { provider: "claude", tools: [] } });
   assert.deepEqual(claude?.tools.map((x) => x.name), ["pending_add", "pending_update", "pending_done", "pending_list", "pending_find"]);
-  assert.deepEqual(await handlers.get("pending.enabled")!({}), { enabled: true, mode: "pending", autoArchive: true });
+  assert.deepEqual(await handlers.get("pending.enabled")!({}), { enabled: true, mode: "pending", autoArchive: true, oneTabPerWorkspace: "log" });
   for (const name of ["pending.unpick", "pending.enabled"]) assert.ok(handlers.has(name), name);
+});
+
+test("the plugin entry registers the one-tab guard on agent.create.before", async (t) => {
+  const root = tempDir(t);
+  const home = makeHome(root);
+  const repo = gitInit(join(root, "repo"));
+  writeWorkspaces(home, [{ workspaceId: "wks_1111111aaaaaaa", cwd: repo, title: "One" }]);
+  writeAgent(home, { id: "aaaaaaa1-full", cwd: repo });
+  const prevHome = process.env.PASEO_HOME;
+  const prevState = process.env.XDG_STATE_HOME;
+  process.env.PASEO_HOME = home;
+  process.env.XDG_STATE_HOME = join(root, "state");
+  t.after(() => {
+    if (prevHome === undefined) delete process.env.PASEO_HOME; else process.env.PASEO_HOME = prevHome;
+    if (prevState === undefined) delete process.env.XDG_STATE_HOME; else process.env.XDG_STATE_HOME = prevState;
+  });
+  const { server, hooks } = fakeServer({ status: "ready", revision: "1", values: { statusDots: true, shortenNames: true, maxNameLength: 40, overdueAfterDays: 7, palette: "default", workspaceOrder: "newest", removeFinished: true, oneTabPerWorkspace: "on" } });
+  const dispose = contribute(server as never);
+  t.after(() => dispose());
+  const hook = hooks.get("agent.create.before") as (a: { request: unknown }) => Promise<unknown>;
+  await sleep(20);
+  await assert.rejects(hook({ request: { workspaceId: "wks_1111111aaaaaaa", config: {} } }), /already has a chat tab/);
+  assert.equal(await hook({ request: { workspaceId: "wks_1111111aaaaaaa", config: {}, background: true } }), undefined);
 });
