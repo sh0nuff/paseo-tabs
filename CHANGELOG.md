@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.2.2
+
+- The Claude Code Stop hook never blocks and never prints. Claude Code showed its block reasons ("reconcile your pending list", "End your reply with the line: Nothing further waiting on you") as visible messages after the reply, which pushed the real conversation off the screen. Both block paths are gone.
+- The hook keeps its silent job: with auto-archive on and the closing line as the reply's last line, it schedules the delayed archive as before. A missing line blocks nothing, since the server sweep archives regardless.
+- The UserPromptSubmit reminder (invisible context) now also says: "If nothing is left waiting on the user, end your reply with the line: Nothing further waiting on you." Only with auto-archive on.
+
 ## 2.2.1
 
 - Settings text and README for "One chat tab per workspace" now say plainly that tabs started by an agent or a schedule in an occupied workspace are refused too, since Paseo does not say which new tabs are subagents.

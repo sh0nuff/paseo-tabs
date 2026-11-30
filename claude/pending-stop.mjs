@@ -1,31 +1,24 @@
-// Stop hook, two jobs, the first one winning:
-//
-// 1. When a tab did real work this turn (3 or more tool uses), touched no pending tool,
-//    and still has open items, block once so it reconciles its list.
-// 2. With the plugin's autoArchive setting on: when every item in the tab's workspace is closed and one was closed since the last
-//    time this ran, the workspace is archived: the tab is asked to end its reply with
-//    the line "Nothing further waiting on you."; once that is its last line, an archive
-//    is scheduled 10 minutes out, so the user can read and answer first. The scheduled
-//    run checks everything again, and skips if any tab got a message meanwhile.
-//    Skipped when the workspace is already archived (a message ran the tab there).
-//    A tab with no marker yet is only seeded with its newest close, so tabs whose items
-//    closed before this existed do not archive at their next turn.
+// Stop hook. It never blocks and never prints: Claude Code shows a block reason as a
+// visible message after the reply, which pushed the real conversation off the screen.
+// Its one job, with the plugin's autoArchive setting on: when every item in the tab's
+// workspace is closed, one was closed since the last time this ran, and the reply's last
+// line is "Nothing further waiting on you", an archive is scheduled 10 minutes out, so the
+// user can read and answer first. The scheduled run checks everything again, and skips
+// if any tab got a message meanwhile. A missing line blocks nothing: the server sweep
+// archives regardless. Skipped when the workspace is already archived.
+// A tab with no marker yet is only seeded with its newest close, so tabs whose items
+// closed before this existed do not archive at their next turn.
+// Reconciliation reminders live in the UserPromptSubmit hook (pending-reminder.mjs).
 //
 // Never fails: any error means no output.
 
 import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { PENDING_CLI, agentWorkspace, autoArchiveOn, openItemsForAgent, stateRoot, storeFiles, storeOn, workspaceArchived } from "./pending-lib.mjs";
+import { PENDING_CLI, agentWorkspace, autoArchiveOn, stateRoot, storeFiles, storeOn, workspaceArchived } from "./pending-lib.mjs";
 
 const LINE = "Nothing further waiting on you";
 const DELAY_S = 600;
-
-function isPendingUse(block) {
-  if (typeof block.name === "string" && block.name.includes("pending_")) return true;
-  const cmd = block.input && block.input.command;
-  return typeof cmd === "string" && cmd.includes("tools/pending.ts");
-}
 
 function onlyToolResults(content) {
   return Array.isArray(content) && content.length > 0 && content.every((b) => b && b.type === "tool_result");
@@ -104,7 +97,7 @@ function scheduleArchive(agentId) {
   spawn("sh", ["-c", `sleep ${DELAY_S}; exec "$0" "$@"`, process.execPath, ...args], { detached: true, stdio: "ignore" }).unref();
 }
 
-/** Returns the block reason, or null after scheduling or when nothing applies. */
+/** Schedules the archive when everything applies; prints nothing. */
 function autoArchive(input, turn) {
   const agentId = process.env.PASEO_AGENT_ID;
   if (!agentId || !storeOn() || !autoArchiveOn()) return null;
@@ -131,8 +124,7 @@ function autoArchive(input, turn) {
     scheduleArchive(agentId);
     return null;
   }
-  if (input.stop_hook_active === true) return null; // asked already this turn; the next turn asks again
-  return "All pending items are closed. End your reply with the line: Nothing further waiting on you. This workspace is then archived automatically. If you were given a wrap-up skill or routine for ending work and have not run it in this tab yet, run it first.";
+  return null;
 }
 
 try {
@@ -143,20 +135,7 @@ try {
     if (e.type === "user" && !onlyToolResults(e.message?.content)) start = i + 1;
   });
   const turn = entries.slice(start);
-  let reason = null;
-  if (input.stop_hook_active !== true) {
-    const uses = [];
-    for (const e of turn) {
-      if (e.type !== "assistant" || !Array.isArray(e.message?.content)) continue;
-      for (const b of e.message.content) if (b && b.type === "tool_use") uses.push(b);
-    }
-    if (uses.length >= 3 && !uses.some(isPendingUse) && openItemsForAgent().length > 0) {
-      reason =
-        "Before you end this turn, reconcile your pending list: run pending_list, close with pending_done what is done or stale, add what is new. Then finish.";
-    }
-  }
-  if (reason === null) reason = autoArchive(input, turn);
-  if (reason !== null) process.stdout.write(JSON.stringify({ decision: "block", reason }));
+  autoArchive(input, turn);
 } catch {
   // No output on any error.
 }

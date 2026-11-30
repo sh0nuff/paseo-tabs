@@ -164,24 +164,23 @@ function closedItem(w: ReturnType<typeof world>, agent = AGENT, ws = WS) {
   finishItem(w.dir, ws, agent, "a", "done", null, new Date());
 }
 
-const BLOCK_LINE = /"decision":"block","reason":"All pending items are closed\. End your reply with the line: Nothing further waiting on you\./;
-
 /** Writes the tab's marker as if an earlier close was already handled. */
 function seed(w: ReturnType<typeof world>, agent = AGENT) {
   mkdirSync(join(w.state, "paseo-tabs", "auto-archive"), { recursive: true });
   writeFileSync(join(w.state, "paseo-tabs", "auto-archive", agent), "2000-01-01T00:00:00.000Z\n");
 }
 
-test("stop hook asks for the line, then schedules the archive 10 minutes out when it is the last line", (t) => {
+test("stop hook prints nothing without the line, and schedules the archive 10 minutes out when it is the last line", (t) => {
   const w = world(t);
   seed(w);
   closedItem(w);
   const without = hook(STOP, w.env, AGENT, { transcript_path: transcript(w.root, "All done.") });
   assert.equal(without.status, 0);
-  assert.match(without.stdout, BLOCK_LINE);
+  assert.equal(without.stdout, "");
   assert.deepEqual(w.calls(), []);
   const notLast = hook(STOP, w.env, AGENT, { transcript_path: transcript(w.root, `${LINE}\n\nOne more thing.`, "n.jsonl") });
-  assert.match(notLast.stdout, BLOCK_LINE);
+  assert.equal(notLast.stdout, "");
+  assert.deepEqual(w.calls(), []);
   const withLine = hook(STOP, w.env, AGENT, { transcript_path: transcript(w.root, `All done.\n\n${LINE}\n\n`, "u.jsonl") });
   assert.equal(withLine.stdout, "");
   const calls = w.calls();
@@ -202,7 +201,8 @@ test("stop hook on stop_hook_active without the line does nothing and asks again
   assert.equal(hook(STOP, a.env, AGENT, { transcript_path: transcript(a.root, "x"), stop_hook_active: true }).stdout, "");
   assert.deepEqual(a.calls(), []);
   assert.equal(readFileSync(marker, "utf8"), before);
-  assert.match(hook(STOP, a.env, AGENT, { transcript_path: transcript(a.root, "x") }).stdout, BLOCK_LINE);
+  assert.equal(hook(STOP, a.env, AGENT, { transcript_path: transcript(a.root, "x") }).stdout, "");
+  assert.deepEqual(a.calls(), []);
   // The line in last_assistant_message counts, active or not.
   assert.equal(hook(STOP, a.env, AGENT, { transcript_path: transcript(a.root, "x"), stop_hook_active: true, last_assistant_message: LINE }).stdout, "");
   assert.equal(a.calls().length, 1);
@@ -218,7 +218,7 @@ test("stop hook seeds a tab it has never seen and acts only on later closes", (t
   assert.deepEqual(w.calls(), []);
   addItem(w.dir, WS, "/c", AGENT, F, new Date());
   finishItem(w.dir, WS, AGENT, "b", "done", null, new Date(Date.now() + 1000));
-  assert.match(hook(STOP, w.env, AGENT, { transcript_path: transcript(w.root, "x") }).stdout, BLOCK_LINE);
+  assert.equal(hook(STOP, w.env, AGENT, { transcript_path: transcript(w.root, "x") }).stdout, "");
   assert.equal(hook(STOP, w.env, AGENT, { transcript_path: transcript(w.root, LINE) }).stdout, "");
   assert.equal(w.calls().length, 1);
 });
@@ -269,7 +269,7 @@ test("stop hook: autoArchive saved false wins over the marker; a fresh install h
   saveSettings(on, { autoArchive: true });
   seed(on);
   closedItem(on);
-  assert.match(hook(STOP, on.env, AGENT, { transcript_path: transcript(on.root, "All done.") }).stdout, BLOCK_LINE);
+  assert.equal(hook(STOP, on.env, AGENT, { transcript_path: transcript(on.root, "All done.") }).stdout, "");
   for (const w of [off, fresh]) assert.deepEqual(w.calls(), []);
 });
 

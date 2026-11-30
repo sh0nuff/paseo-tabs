@@ -8,7 +8,7 @@ Every agent tab, whatever its provider, gets five agent tools: `pending_add`, `p
 
 ## Setup
 
-Needs Paseo 0.17.0 or later for the daemon and the app, and any agent provider Paseo supports (verified end to end with Claude tabs; other providers have had less testing, so report problems). The optional Claude Code plugin from the same repository adds a per-message reminder and an end-of-turn check on Claude Code tabs. The command-line helper tabs fall back to needs Node 22.18 or later. Tested on Linux.
+Needs Paseo 0.17.0 or later for the daemon and the app, and any agent provider Paseo supports (verified end to end with Claude tabs; other providers have had less testing, so report problems). The optional Claude Code plugin from the same repository adds a per-message reminder and a silent end-of-turn hook on Claude Code tabs. The command-line helper tabs fall back to needs Node 22.18 or later. Tested on Linux.
 
 ## Settings
 

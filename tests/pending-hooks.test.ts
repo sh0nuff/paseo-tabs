@@ -41,6 +41,16 @@ test("reminder lists this agent's open items only", (t) => {
   assert.match(out.additionalContext, /a\) Sign in to the dashboard \(about 3 min\)/);
   assert.match(out.additionalContext, /Own step/);
   assert.doesNotMatch(out.additionalContext, /Not mine/);
+  assert.match(out.additionalContext, /Never add an item you can check yourself\. If nothing is left waiting on the user, end your reply with the line: Nothing further waiting on you\.$/);
+});
+
+test("reminder leaves out the closing-line sentence when autoArchive is saved off", (t) => {
+  const { state, dir } = setup(t);
+  addItem(dir, "w", "/c", "A", F, new Date());
+  const home = join(state, "no-paseo");
+  mkdirSync(join(home, "plugin-settings", "paseo-tabs"), { recursive: true });
+  writeFileSync(join(home, "plugin-settings", "paseo-tabs", "display.json"), JSON.stringify({ version: 1, values: { autoArchive: false } }));
+  const out = JSON.parse(run(REMINDER, state, "A").stdout).hookSpecificOutput;
   assert.match(out.additionalContext, /Never add an item you can check yourself\.$/);
 });
 
@@ -69,15 +79,13 @@ function transcript(dir: string, tools: unknown[], name = "t.jsonl") {
 
 const bash = (command: string) => ({ type: "tool_use", name: "Bash", input: { command } });
 const three = [bash("ls"), bash("pwd"), bash("date")];
-const BLOCK = /^\{"decision":"block","reason":"Before you end this turn, reconcile/;
-
-test("stop hook blocks after 3 tool uses with open items and no pending tool", (t) => {
+test("stop hook never prints, even after 3 tool uses with open items and no pending tool", (t) => {
   const { state, dir } = setup(t);
   addItem(dir, "w", "/c", "A", F, new Date());
   const path = transcript(state, three);
   const r = run(STOP, state, "A", JSON.stringify({ transcript_path: path }));
   assert.equal(r.status, 0);
-  assert.match(r.stdout, BLOCK);
+  assert.equal(r.stdout, "");
 });
 
 test("stop hook stays quiet when active, short, reconciled, or nothing is open", (t) => {

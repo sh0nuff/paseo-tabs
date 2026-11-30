@@ -8,7 +8,7 @@
     {
       "name": "paseo-tabs",
       "source": "./",
-      "description": "Optional extras for Claude Code tabs in Paseo: a reminder of open items before each message and an end-of-turn check. The Paseo plugin alone already gives every provider's tabs the tools and the rule. Pairs with the paseo-tabs Paseo plugin."
+      "description": "Optional extras for Claude Code tabs in Paseo: a reminder of open items before each message and a silent end-of-turn hook. The Paseo plugin alone already gives every provider's tabs the tools and the rule. Pairs with the paseo-tabs Paseo plugin."
     }
   ]
 }

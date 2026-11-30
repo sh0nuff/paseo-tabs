@@ -3,7 +3,7 @@
 // A message does not restore an archived workspace: only a new item waiting on the
 // user does (pending_add or pending.ts add).
 
-import { openItemsForAgent } from "./pending-lib.mjs";
+import { autoArchiveOn, openItemsForAgent } from "./pending-lib.mjs";
 
 try {
   const items = openItemsForAgent();
@@ -11,7 +11,8 @@ try {
     const lines = items.map((i) => `${i.letter}) ${i.what} (about ${i.minutes} min) [${i.kind}]`);
     const text =
       `Your open pending items:\n${lines.join("\n")}\n` +
-      "Reconcile before you reply: close with pending_done anything done or stale, drop what the plan replaced, add what is new. Never add an item you can check yourself.";
+      "Reconcile before you reply: close with pending_done anything done or stale, drop what the plan replaced, add what is new. Never add an item you can check yourself." +
+      (autoArchiveOn() ? " If nothing is left waiting on the user, end your reply with the line: Nothing further waiting on you." : "");
     process.stdout.write(
       JSON.stringify({ hookSpecificOutput: { hookEventName: "UserPromptSubmit", additionalContext: text } }),
     );
