@@ -78,6 +78,8 @@ To add your own lines to the rule, put them in `~/.local/state/paseo-tabs/rule-e
 
 ## Settings
 
+<img src="assets/settings.png" width="560" alt="The Tabs settings page">
+
 Find these in Paseo under Settings, Plugins, Tabs.
 
 | Setting | What it changes | Default |
