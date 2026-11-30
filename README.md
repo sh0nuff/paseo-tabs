@@ -123,7 +123,7 @@ With the marker, `TABS.md` is kept as a read-only view of the store for 7 days, 
 
 - Paseo 0.17.0 or later, daemon and app. The panel and the agent tools need it.
 - Every provider gets the pending tools and the rule, attached by the Paseo plugin through Paseo's hooks. A provider that cannot take tools still gets the rule and can use the command-line helper. The per-message reminder and the silent end-of-turn hook are Claude Code extras; archiving is done by the Paseo plugin's own sweep for every provider.
-- Verified end to end with Claude tabs; other providers receive the same tools and rule through Paseo's hooks but have had less testing, so report problems.
+- Verified end to end with Claude tabs and with a Codex (ChatGPT) tab: the rule arrived once, and the tab used `pending_list` and `pending_add` and its item showed up in the store. Codex in its default permission mode asks you to approve each `pending_*` tool call ("Allow the paseo MCP server to run tool ..."), so for Codex tabs allow the paseo server's tools in Codex's settings or use a more permissive mode. Other providers receive the same tools and rule through Paseo's hooks but have had less testing, so report problems.
 - The plugin cannot open the panel beside a chat or split the view for you. Open it from the Command Center.
 - Typing is detected from Paseo's message boxes. On a phone, it is seen only while a workspace's row is on screen in the sidebar, or while the message box is open.
 - Voice dictation is detected from the daemon's log, for all workspaces at once, so dictating anywhere holds every auto-archive back for 5 minutes.
