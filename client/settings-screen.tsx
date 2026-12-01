@@ -23,6 +23,10 @@ const ONE_TAB: { label: string; value: "off" | "log" | "on" }[] = [
   { label: "Log only", value: "log" },
   { label: "On", value: "on" },
 ];
+const PLACEMENTS: { label: string; value: DisplayValues["panelPlacement"] }[] = [
+  { label: "Narrow column on the right", value: "right" },
+  { label: "Paseo's default placement", value: "default" },
+];
 const ORDERS: { label: string; value: DisplayValues["workspaceOrder"] }[] = [
   { label: "Newest first", value: "newest" },
   { label: "Latest message first", value: "latestMessage" },
@@ -119,6 +123,14 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
           value={values.autoOpenPanel}
           disabled={settings.saving || legacy}
           onValueChange={(autoOpenPanel) => void save({ autoOpenPanel })}
+        />
+        <SettingsSelect
+          label="Where the Pending panel opens"
+          hint="Narrow column on the right: in a new workspace with a single pane, the panel opens as a quarter-width column beside the chat. Paseo's default placement: it opens as another tab, wherever Paseo puts it. Needs a Paseo release that includes pull request #11328; older ones always use the default. Phones have no splits."
+          value={values.panelPlacement}
+          options={PLACEMENTS}
+          disabled={settings.saving || legacy}
+          onValueChange={(panelPlacement) => void save({ panelPlacement: panelPlacement as DisplayValues["panelPlacement"] })}
         />
         <SettingsSwitch
           label="Status dots"

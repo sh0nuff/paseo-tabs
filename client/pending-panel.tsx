@@ -4,7 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { type PendingCard, pendingEnabled, pendingList, pendingPick, pendingSearch, pendingUnpick } from "../shared/pending-rpc.ts";
 import { waitingLabel } from "./pending-age.ts";
-import { shouldNavigateToOwner, showOwnerLine, siblingMessage, siblingTargets } from "./pending-owner.ts";
+import { focusedAgentId } from "./layout-support.ts";
+import { noteTargets, shouldNavigateToOwner, showOwnerLine, siblingMessage } from "./pending-owner.ts";
+import { useLayoutState } from "./use-layout-state.ts";
 import { sendNow, sendPicked } from "./pending-send.ts";
 
 export function PendingPanel({ theme, layout, workspaceId, navigation }: PluginWorkspacePanelProps) {
@@ -15,6 +17,8 @@ export function PendingPanel({ theme, layout, workspaceId, navigation }: PluginW
   const checkEnabled = useRpc(pendingEnabled);
   const search = useRpc(pendingSearch);
   const queryClient = useQueryClient();
+  // The focused chat tab, when this Paseo reports it (pull request #11328); null otherwise.
+  const focusedId = focusedAgentId(useLayoutState(workspaceId));
   const liveIds = useAgents({ where: (a) => a.workspaceId === workspaceId && a.status !== "closed" }).map((a) => a.id);
   // "sending": the send call is in flight. "sent": the message went out (shown for a few seconds).
   const [queued, setQueued] = useState<Record<string, "sending" | "sent" | undefined>>({});
@@ -133,12 +137,12 @@ export function PendingPanel({ theme, layout, workspaceId, navigation }: PluginW
       try {
         await sendPicked(adapter, message, () => unpick({ workspaceId, agentId: card.agentId, letter: card.letter }));
         setState((q) => ({ ...q, [key]: "sent" }));
-        // Tell the other live tabs of the workspace. A failure here never touches the owner's pick.
+        // Tell the focused tab when it is known, else the other live tabs of the workspace. A failure here never touches the owner's pick.
         const note = siblingMessage(card, done);
-        for (const id of siblingTargets(liveIds, card.agentId)) void sendNow(adapterFor(id), note).catch(() => {});
-        // Show the tab that is acting on the item. Which tab is on screen is not known here, so
-        // the owner is always opened; opening the one already shown changes nothing.
-        if (navigation?.openAgent && shouldNavigateToOwner(card.agentId, null)) {
+        for (const id of noteTargets(liveIds, card.agentId, focusedId)) void sendNow(adapterFor(id), note).catch(() => {});
+        // Show the tab that is acting on the item, unless it is already the focused one. Where the
+        // focus is unknown the owner is opened anyway; opening the one already shown changes nothing.
+        if (navigation?.openAgent && shouldNavigateToOwner(card.agentId, focusedId)) {
           try {
             navigation.openAgent({ agentId: card.agentId, ...(navigation.supportsFocusHost ? { focusHost: true } : {}) });
           } catch {

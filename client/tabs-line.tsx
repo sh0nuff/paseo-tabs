@@ -29,9 +29,10 @@ export function TabsLine({ theme, workspaceId }: PluginWorkspaceRowBadgeItemProp
   const claim = useRpc(panelOpenClaim);
   const createdAt = useWorkspace(workspaceId, (w) => w.createdAt);
   const autoOpen = settings.status === "ready" ? settings.values.autoOpenPanel : undefined;
+  const placement = settings.status === "ready" ? settings.values.panelPlacement : undefined;
   const settingsReady = settings.status === "ready";
   useEffect(() => {
-    if (settingsReady) void maybeOpenPanel({ workspaceId, createdAt, autoOpenPanel: autoOpen, now: new Date(), claim });
+    if (settingsReady) void maybeOpenPanel({ workspaceId, createdAt, autoOpenPanel: autoOpen, panelPlacement: placement, now: new Date(), claim });
   }, [workspaceId, createdAt, autoOpen, settingsReady]);
 
   const view = lineView(query.data?.lines, workspaceId, dots, colours);

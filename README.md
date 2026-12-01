@@ -86,6 +86,7 @@ Find these in Paseo under Settings, Plugins, Tabs.
 |---|---|---|
 | Mode | Pending panel, or the 1.x TABS.md file (legacy) | Pending panel for a new install; TABS.md file for an install upgraded from 1.x, until you switch or migrate |
 | Archive finished workspaces | When every item in a workspace is closed, the tab ends its reply with "Nothing further waiting on you." and the workspace is archived about 10 minutes later. A new item waiting on you brings it back | Off (on for installs migrated from 1.x with the cut-over marker, until you turn it off) |
+| Where the Pending panel opens | "Narrow column on the right" opens the automatically opened panel as a quarter-width column beside the chat, in a workspace with a single pane. "Paseo's default placement" opens it as another tab. Needs Paseo with pull request #11328 | Narrow column on the right |
 | Open the Pending panel in new workspaces | Opens the panel once in each workspace created in the last 10 minutes, on any device. Pending panel mode only | On |
 | Status dots | The coloured dot on each workspace's sidebar line | On |
 | Shorten long names | Shortened display names; the names in Paseo stay as they are | On |
@@ -121,10 +122,12 @@ With the marker, `TABS.md` is kept as a read-only view of the store for 7 days, 
 
 ## Requirements and limits
 
+**Needs Paseo with pull request #11328 (released after 0.18.2)** for two features: the narrow right column for the Pending panel, and telling only the focused tab when a card owned by another tab is picked or marked done (no message at all when the focused tab is the owner, and no jump to a tab that is already in front). On older Paseo releases the plugin detects that the layout API is missing and behaves as in 2.2: the panel opens as a normal tab and every other live tab is told. Phones have no splits, so the panel opens as a tab there. When the Pending panel itself has the focus, the focused tab is not a chat tab, so the other tabs are told as before.
+
 - Paseo 0.17.0 or later, daemon and app. The panel and the agent tools need it.
 - Every provider gets the pending tools and the rule, attached by the Paseo plugin through Paseo's hooks. A provider that cannot take tools still gets the rule and can use the command-line helper. The per-message reminder and the silent end-of-turn hook are Claude Code extras; archiving is done by the Paseo plugin's own sweep for every provider.
 - Verified end to end with Claude tabs and with a Codex (ChatGPT) tab: the rule arrived once, and the tab used `pending_list` and `pending_add` and its item showed up in the store. Codex in its default permission mode asks you to approve each `pending_*` tool call ("Allow the paseo MCP server to run tool ..."), so for Codex tabs allow the paseo server's tools in Codex's settings or use a more permissive mode. Other providers receive the same tools and rule through Paseo's hooks but have had less testing, so report problems.
-- The plugin cannot open the panel beside a chat or split the view for you. Open it from the Command Center.
+- On Paseo releases without pull request #11328 the plugin cannot open the panel beside a chat or split the view for you. Open it from the Command Center.
 - Typing is detected from Paseo's message boxes. On a phone, it is seen only while a workspace's row is on screen in the sidebar, or while the message box is open.
 - Voice dictation is detected from the daemon's log, for all workspaces at once, so dictating anywhere holds every auto-archive back for 5 minutes.
 - The store is local to the machine that runs the daemon. The plugin sends nothing over the network.

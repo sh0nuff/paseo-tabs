@@ -1,7 +1,7 @@
 {
   "name": "paseo-tabs",
   "displayName": "Paseo Tabs",
-  "version": "2.2.3",
+  "version": "2.3.0",
   "description": "Optional Claude Code extras for the Paseo Tabs plugin (the Paseo plugin alone works with every provider): a reminder of open items before each message on Claude Code tabs, and hooks that keep its pending list reconciled (or the 1.x TABS.md rule on installs that still use it).",
   "author": {
     "name": "sh0nuff"

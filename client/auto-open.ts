@@ -1,11 +1,11 @@
 import { shouldAskToOpen } from "../shared/auto-open.ts";
 
-let opener: ((workspaceId: string) => void) | null = null;
+let opener: ((workspaceId: string, panelPlacement?: "right" | "default") => void) | null = null;
 // Workspaces this page has already asked about, so a row that re-renders asks once.
 const asked = new Set<string>();
 
 /** Set by the plugin's client entry; the workspace row badge has no client of its own. */
-export function setPanelOpener(fn: ((workspaceId: string) => void) | null): void {
+export function setPanelOpener(fn: ((workspaceId: string, panelPlacement?: "right" | "default") => void) | null): void {
   opener = fn;
 }
 
@@ -21,6 +21,7 @@ export async function maybeOpenPanel(input: {
   workspaceId: string;
   createdAt: string | null | undefined;
   autoOpenPanel: boolean | undefined;
+  panelPlacement?: "right" | "default";
   now: Date;
   claim: (input: { workspaceId: string }) => Promise<{ claimed: boolean }>;
 }): Promise<boolean> {
@@ -30,7 +31,7 @@ export async function maybeOpenPanel(input: {
   try {
     const { claimed } = await input.claim({ workspaceId });
     if (!claimed) return false;
-    opener?.(workspaceId);
+    opener?.(workspaceId, input.panelPlacement);
     return true;
   } catch {
     // The server was not reachable; the next page load asks again if the workspace is still new.

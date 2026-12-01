@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.3.0
+
+- Needs Paseo with pull request #11328 (released after 0.18.2) for both items below; on older Paseo the plugin detects the missing layout API at run time and behaves as 2.2.3.
+- New setting "Where the Pending panel opens" (`panelPlacement`: Narrow column on the right, the default, or Paseo's default placement). When the panel opens by itself in a new workspace that has a single pane and no Pending panel yet, it opens as a quarter-width split on the right of the chat. Any failure falls back to the plain open.
+- A pick or "Mark done" on a card owned by another tab now sends the informational "for another tab" message only to the focused chat tab, none when the focused tab is the owner, and the owner's tab is not opened when it is already focused. When the focused tab is unknown (older Paseo, or a non-chat tab such as the panel has the focus), every other live tab is told as before.
+- New `client/layout-support.ts` (pure helpers), `client/use-layout-state.ts` and `client/layout-types.ts` (local types, no import of an SDK export that may not exist).
+
 ## 2.2.3
 
 - Restoring an archived workspace works on Paseo CLI 0.18.2, which no longer ships `dist/utils/client.js` and `daemon-target.js`. The restore now uses Paseo's public `@getpaseo/client` package (found in the CLI's `node_modules`, else the folder beside the CLI), connecting to the daemon address in `<paseo home>/config.json` with the CLI's client id and local credential. A missing package gives an error naming `PASEO_CLI_ROOT`.

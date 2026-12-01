@@ -35,3 +35,13 @@ export function siblingTargets(liveIds: readonly string[], ownerId: string): str
   all.add(ownerId);
   return all.size < 2 ? [] : [...all].filter((id) => id !== ownerId);
 }
+
+/**
+ * Who gets the informational "for another tab" message. When the focused tab is known: only it,
+ * and nobody when it is the owner. When it is not known (older Paseo, or a non-agent tab has the
+ * focus): the siblings, as before.
+ */
+export function noteTargets(liveIds: readonly string[], ownerId: string, focusedId: string | null): string[] {
+  if (focusedId === null) return siblingTargets(liveIds, ownerId);
+  return focusedId === ownerId ? [] : [focusedId];
+}

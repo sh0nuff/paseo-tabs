@@ -26,6 +26,7 @@ export const displaySettings = defineSettings({
     autoArchive: z.boolean().optional(),
     oneTabPerWorkspace: z.enum(["off", "log", "on"]).optional(),
     autoOpenPanel: z.boolean().default(true),
+    panelPlacement: z.enum(["right", "default"]).default("right"),
   }),
 });
 
