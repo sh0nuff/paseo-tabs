@@ -111,28 +111,35 @@ test("the restore CLI restores a recoverable workspace and drops its registry en
   const w = world(t, { archived: true });
   const now = new Date();
   recordArchived(w.registry, [entry(WS, now.toISOString())], now);
-  // A fake Paseo client library, so the real CLI code runs against no daemon.
+  // A fake Paseo client library (the public @getpaseo/client package), so the real CLI code runs against no daemon.
   const cli = join(w.root, "fake-cli");
-  mkdirSync(join(cli, "dist", "utils"), { recursive: true });
+  const pkg = join(cli, "node_modules", "@getpaseo", "client", "dist");
+  mkdirSync(pkg, { recursive: true });
   const log = join(w.root, "client.log");
   writeFileSync(
-    join(cli, "dist", "utils", "client.js"),
+    join(pkg, "daemon-client.js"),
     `import { appendFileSync } from "node:fs";
-export async function connectToDaemon() {
-  return {
-    inspectWorkspaceRecovery: async (id) => { appendFileSync(${JSON.stringify(log)}, "inspect " + id + "\\n"); return { kind: process.env.FAKE_KIND, reason: "active" }; },
-    restoreWorkspace: async (id) => { appendFileSync(${JSON.stringify(log)}, "restore " + id + "\\n"); },
-    close: async () => {},
-  };
+export class DaemonClient {
+  constructor(config) { appendFileSync(${JSON.stringify(log)}, "config " + JSON.stringify({ url: config.url, clientId: config.clientId, clientType: config.clientType, credential: typeof config.localCredential === "function" ? config.localCredential() : null }) + "\\n"); }
+  async connect() { appendFileSync(${JSON.stringify(log)}, "connect\\n"); }
+  async inspectWorkspaceRecovery(id) { appendFileSync(${JSON.stringify(log)}, "inspect " + id + "\\n"); return { kind: process.env.FAKE_KIND, reason: "active" }; }
+  async restoreWorkspace(id) { appendFileSync(${JSON.stringify(log)}, "restore " + id + "\\n"); }
+  async close() {}
 }\n`,
   );
-  writeFileSync(join(cli, "dist", "utils", "daemon-target.js"), "export function selectDaemonTarget() { return {}; }\n");
+  writeFileSync(join(w.home, "config.json"), JSON.stringify({ daemon: { listen: "0.0.0.0:7777" } }));
+  writeFileSync(join(w.home, "cli-client-id"), "cid-1\n");
+  writeFileSync(join(w.home, "local-credential"), "secret-1\n");
   const run = (kind: string) =>
     spawnSync(process.execPath, [CONTROL, "restore", WS], { env: { ...w.env, PASEO_CLI_ROOT: cli, FAKE_KIND: kind }, encoding: "utf8" });
   const r = run("recoverable");
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /restored, registry entry removed/);
-  assert.deepEqual(readFileSync(log, "utf8").trim().split("\n"), [`inspect ${WS}`, `restore ${WS}`]);
+  const lines = readFileSync(log, "utf8").trim().split("\n");
+  assert.deepEqual(JSON.parse(lines[0].slice("config ".length)), { url: "ws://127.0.0.1:7777/ws", clientId: "cid-1", clientType: "cli", credential: "secret-1" });
+  assert.deepEqual(lines.slice(1), ["connect", `inspect ${WS}`, "config " + lines[0].slice(7), "connect", `restore ${WS}`], "one connection per call");
+  assert.equal(existsSync(join(cli, "dist")), false, "nothing under dist/utils is needed");
+  assert.doesNotMatch(r.stdout + r.stderr, /secret-1/);
   assert.deepEqual(readRegistry(w.registry, now), []);
   recordArchived(w.registry, [entry(WS, now.toISOString())], now);
   const still = run("unavailable"); // Paseo state still shows it archived
@@ -142,6 +149,14 @@ export async function connectToDaemon() {
   const live = run("unavailable");
   assert.match(live.stdout, /not restored: active, registry entry removed/);
   assert.deepEqual(readRegistry(w.registry, now), []);
+});
+
+test("the restore CLI names PASEO_CLI_ROOT when the client package is missing", (t) => {
+  const w = world(t, { archived: true });
+  const cli = join(w.root, "empty-cli");
+  mkdirSync(cli);
+  const r = spawnSync(process.execPath, [CONTROL, "restore", WS], { env: { ...w.env, PASEO_CLI_ROOT: cli }, encoding: "utf8" });
+  assert.match(r.stdout + r.stderr, /PASEO_CLI_ROOT/);
 });
 
 test("restoreWorkspace restores only what Paseo calls recoverable", async () => {

@@ -5,6 +5,8 @@
 
 import { execFile, execFileSync, spawn, spawnSync } from "node:child_process";
 import { promisify } from "node:util";
+import { randomUUID } from "node:crypto";
+import { homedir } from "node:os";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -77,17 +79,54 @@ export function paseoCliRoot(env: Record<string, string | undefined> = process.e
 }
 
 type Client = {
+  connect(): Promise<void>;
   inspectWorkspaceRecovery(id: string): Promise<Recovery>;
   restoreWorkspace(id: string): Promise<void>;
   close(): Promise<void>;
 };
 
+function readTrimmed(path: string): string | undefined {
+  try {
+    return readFileSync(path, "utf8").trim() || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Where `@getpaseo/client` lives: inside the CLI package, else the folder beside it. */
+function clientPackage(root: string): string {
+  for (const dir of [join(root, "node_modules", "@getpaseo", "client"), join(root, "..", "client")]) {
+    if (existsSync(join(dir, "dist", "daemon-client.js"))) return dir;
+  }
+  throw new Error(`Paseo's client package (@getpaseo/client) was not found under ${root}: set PASEO_CLI_ROOT to the @getpaseo/cli folder`);
+}
+
+/** The daemon's websocket address from <paseoHome>/config.json (`daemon.listen`), default 127.0.0.1:6767. */
+function daemonUrl(paseoHome: string): string {
+  let listen = "127.0.0.1:6767";
+  try {
+    const l = JSON.parse(readFileSync(join(paseoHome, "config.json"), "utf8"))?.daemon?.listen;
+    if (typeof l === "string" && l) listen = l;
+  } catch {
+    // default
+  }
+  if (listen.startsWith("0.0.0.0:")) listen = `127.0.0.1:${listen.slice("0.0.0.0:".length)}`;
+  return `ws://${listen}/ws`;
+}
+
 async function withClient<T>(env: Record<string, string | undefined>, work: (client: Client) => Promise<T>): Promise<T> {
   const root = paseoCliRoot(env);
-  const { connectToDaemon } = await import(pathToFileURL(join(root, "dist", "utils", "client.js")).href);
-  const { selectDaemonTarget } = await import(pathToFileURL(join(root, "dist", "utils", "daemon-target.js")).href);
-  const client: Client = await connectToDaemon({ target: selectDaemonTarget({}, env, false) });
+  const { DaemonClient } = await import(pathToFileURL(join(clientPackage(root), "dist", "daemon-client.js")).href);
+  const home = env.PASEO_HOME || join(env.HOME || homedir(), ".paseo");
+  const credentialFile = join(home, "local-credential");
+  const client: Client = new DaemonClient({
+    url: daemonUrl(home),
+    clientId: readTrimmed(join(home, "cli-client-id")) ?? randomUUID(),
+    clientType: "cli",
+    localCredential: () => readTrimmed(credentialFile),
+  });
   try {
+    await client.connect();
     return await work(client);
   } finally {
     await client.close().catch(() => {});

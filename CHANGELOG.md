@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.2.3
+
+- Restoring an archived workspace works on Paseo CLI 0.18.2, which no longer ships `dist/utils/client.js` and `daemon-target.js`. The restore now uses Paseo's public `@getpaseo/client` package (found in the CLI's `node_modules`, else the folder beside the CLI), connecting to the daemon address in `<paseo home>/config.json` with the CLI's client id and local credential. A missing package gives an error naming `PASEO_CLI_ROOT`.
+- The sweep and `auto-archive` no longer archive a workspace that a schedule creates tabs in. A schedule that has not completed or expired (active or paused) exempts every workspace it names, through `target.config.workspaceId` or a `wks_...` id in its prompt. A shared working folder alone exempts nothing. The reason reads `schedule "<name>" creates tabs in this workspace`.
+
 ## 2.2.2
 
 - The Claude Code Stop hook never blocks and never prints. Claude Code showed its block reasons ("reconcile your pending list", "End your reply with the line: Nothing further waiting on you") as visible messages after the reply, which pushed the real conversation off the screen. Both block paths are gone.

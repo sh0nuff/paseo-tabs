@@ -11,7 +11,7 @@
 //   - every live tab, and every live subagent started from one, is idle or closed.
 
 import { readActivity, recentDictation } from "./activity.ts";
-import { ACTIVITY_MS, DICTATION_MS, DRAFT_MS, archiveRecorded, exemptReason, notResting, scheduledAgents, workspaceMembers } from "./auto-archive.ts";
+import { ACTIVITY_MS, DICTATION_MS, DRAFT_MS, archiveRecorded, exemptReason, notResting, scheduledAgents, scheduledWorkspaces, workspaceMembers } from "./auto-archive.ts";
 import { type PaseoState, type WorkspaceRecord, loadState } from "./paseo-state.ts";
 import { readPending } from "./pending-store.ts";
 import type { ControlRunner } from "./workspace-control.ts";
@@ -46,8 +46,8 @@ function newest(times: (string | null | undefined)[]): number {
 }
 
 /** The reason to leave this workspace open that needs no Paseo call, or null when only the status check is left. */
-function quickReason(o: SweepOptions, state: PaseoState, ws: WorkspaceRecord, schedules: Map<string, string>, dictation: boolean): string | null {
-  const exempt = exemptReason(state, ws, schedules);
+function quickReason(o: SweepOptions, state: PaseoState, ws: WorkspaceRecord, schedules: Map<string, string>, wsSchedules: Map<string, string>, dictation: boolean): string | null {
+  const exempt = exemptReason(state, ws, schedules, wsSchedules);
   if (exempt) return exempt;
   let items;
   try {
@@ -80,13 +80,14 @@ function quickReason(o: SweepOptions, state: PaseoState, ws: WorkspaceRecord, sc
 export async function sweep(o: SweepOptions): Promise<SweepDecision[]> {
   const state = loadState(o.home);
   const schedules = scheduledAgents(o.home);
+  const wsSchedules = scheduledWorkspaces(o.home);
   const dictation = recentDictation(o.home, o.now, DICTATION_MS);
   const out: SweepDecision[] = [];
   for (const ws of state.workspaces) {
     if (ws.archivedAt) continue;
     const name = ws.title ?? "";
     const skip = (reason: string) => out.push({ workspaceId: ws.id, name, action: "skip", reason });
-    const quick = quickReason(o, state, ws, schedules, dictation);
+    const quick = quickReason(o, state, ws, schedules, wsSchedules, dictation);
     if (quick) {
       skip(quick);
       continue;
@@ -107,7 +108,7 @@ export async function sweep(o: SweepOptions): Promise<SweepDecision[]> {
       skip("archived meanwhile");
       continue;
     }
-    const again = quickReason({ ...o, now: new Date() }, fresh, now, scheduledAgents(o.home), dictation);
+    const again = quickReason({ ...o, now: new Date() }, fresh, now, scheduledAgents(o.home), scheduledWorkspaces(o.home), dictation);
     if (again) {
       skip(again);
       continue;

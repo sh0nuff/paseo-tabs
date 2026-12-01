@@ -53,6 +53,12 @@ function schedule(home: string, id: string, status: string, agentId = AGENT) {
   writeFileSync(join(home, "schedules", `${id}.json`), JSON.stringify({ id, name: `Beat ${id}`, status, target: { type: "agent", agentId } }));
 }
 
+function wsSchedule(home: string, id: string, status: string, target: unknown, prompt = "") {
+  mkdirSync(join(home, "schedules"), { recursive: true });
+  writeFileSync(join(home, "schedules", `${id}.json`), JSON.stringify({ id, name: `Nightly ${id}`, status, prompt, target }));
+}
+const NEW_AGENT = { type: "new-agent", config: { provider: "x", cwd: "/work/one" } };
+
 async function run(w: ReturnType<typeof world>, status: Record<string, string> = { [AGENT]: "idle" }, dryRun = false) {
   const archived: string[] = [];
   const decisions = await sweep({ home: w.home, dir: w.dir, registry: w.registry, runner: runner(status, archived), now: NOW, dryRun });
@@ -238,5 +244,45 @@ test("the Stop hook's scheduled auto-archive honours schedules and pins too", as
   const b = world(t, { pinned: true });
   closedItem(b);
   assert.match(await autoArchive({ ...base, dir: b.dir, home: b.home, registry: b.registry }), /pinned, not archived/);
+  assert.deepEqual(archived, []);
+});
+
+test("a new-agent schedule naming the workspace in its prompt keeps it open, active or paused", async (t) => {
+  for (const status of ["active", "paused"]) {
+    const w = world(t);
+    closedItem(w);
+    wsSchedule(w.home, "n1", status, NEW_AGENT, `Open a tab in workspaceId "${WS}" and plan.`);
+    const r = await run(w, { [AGENT]: "idle" }, true);
+    assert.equal(r.reason, 'schedule "Nightly n1" creates tabs in this workspace');
+    assert.deepEqual(r.archived, []);
+  }
+});
+
+test("a schedule's config.workspaceId keeps the workspace open", async (t) => {
+  const w = world(t);
+  closedItem(w);
+  wsSchedule(w.home, "n2", "active", { type: "new-agent", config: { workspaceId: WS } });
+  assert.match((await run(w, { [AGENT]: "idle" }, true)).reason, /creates tabs in this workspace/);
+});
+
+test("a schedule sharing only the working folder, or completed, exempts nothing", async (t) => {
+  const w = world(t);
+  closedItem(w);
+  wsSchedule(w.home, "n3", "active", NEW_AGENT, "Do something in the folder.");
+  wsSchedule(w.home, "n4", "completed", NEW_AGENT, `workspace ${WS}`);
+  const r = await run(w, { [AGENT]: "idle" }, true);
+  assert.equal(r.reason, "would archive (dry run)");
+  const archived: string[] = [];
+  const base = { agentId: AGENT, registry: w.registry, runner: runner({ [AGENT]: "idle" }, archived), now: NOW };
+  assert.match(await autoArchive({ ...base, dir: w.dir, home: w.home }), /archived/);
+});
+
+test("auto-archive honours a schedule that names the workspace", async (t) => {
+  const w = world(t);
+  closedItem(w);
+  wsSchedule(w.home, "n5", "active", NEW_AGENT, `in "${WS}"`);
+  const archived: string[] = [];
+  const line = await autoArchive({ agentId: AGENT, dir: w.dir, home: w.home, registry: w.registry, runner: runner({ [AGENT]: "idle" }, archived), now: NOW });
+  assert.match(line, /schedule "Nightly n5" creates tabs in this workspace, not archived/);
   assert.deepEqual(archived, []);
 });

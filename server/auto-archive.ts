@@ -46,7 +46,7 @@ export async function autoArchive(o: AutoArchiveOptions): Promise<string> {
   const ws = state.workspaces.find((w) => w.id === wsId);
   if (!ws) return `auto-archive ${wsId}: Paseo does not list the workspace, nothing done`;
   if (ws.archivedAt) return `auto-archive ${wsId}: already archived, nothing done`;
-  const exempt = exemptReason(state, ws, scheduledAgents(o.home));
+  const exempt = exemptReason(state, ws, scheduledAgents(o.home), scheduledWorkspaces(o.home));
   if (exempt) return `auto-archive ${wsId}: ${exempt}, not archived`;
   const open = readPending(o.dir, wsId).items.filter((i) => i.status === "open");
   if (open.length > 0) return `auto-archive ${wsId}: ${open.length} open item(s), not archived`;
@@ -149,6 +149,42 @@ export function scheduledAgents(home: string): Map<string, string> {
 }
 
 /**
+ * Workspace id to schedule name, for every schedule that has not completed or expired and
+ * names a workspace: in `target.config.workspaceId`, or as a `wks_...` id in its prompt
+ * (a new-agent schedule makes a tab in that existing workspace). The config's cwd is not
+ * matched, since many schedules share one folder.
+ */
+export function scheduledWorkspaces(home: string): Map<string, string> {
+  const out = new Map<string, string>();
+  const dir = join(home, "schedules");
+  let names: string[];
+  try {
+    names = readdirSync(dir);
+  } catch {
+    return out;
+  }
+  for (const name of names) {
+    if (!name.endsWith(".json")) continue;
+    let raw: { status?: unknown; name?: unknown; id?: unknown; prompt?: unknown; target?: { config?: { workspaceId?: unknown; prompt?: unknown; initialPrompt?: unknown } } };
+    try {
+      raw = JSON.parse(readFileSync(join(dir, name), "utf8"));
+    } catch {
+      continue; // caught mid-write
+    }
+    if (!raw || typeof raw.status !== "string" || FINISHED_SCHEDULE.has(raw.status)) continue;
+    const label = typeof raw.name === "string" ? raw.name : String(raw.id ?? name);
+    const ids = new Set<string>();
+    const cfg = raw.target?.config;
+    if (typeof cfg?.workspaceId === "string" && cfg.workspaceId) ids.add(cfg.workspaceId);
+    // The prompt's field name is not fixed: search every string in the schedule's target and the schedule itself.
+    const text = JSON.stringify({ prompt: raw.prompt, target: raw.target });
+    for (const m of text.matchAll(/wks_[0-9a-f]+/g)) ids.add(m[0]);
+    for (const id of ids) if (!out.has(id)) out.set(id, label);
+  }
+  return out;
+}
+
+/**
  * The workspace's live tabs, plus any live subagent whose `paseo.parent-agent-id` points at
  * an agent of the workspace (archived or not), even when the subagent sits elsewhere.
  */
@@ -166,8 +202,10 @@ export function workspaceMembers(state: PaseoState, wsId: string): AgentRecord[]
 }
 
 /** Why this workspace must stay open whatever its items say (pinned, or a schedule targets one of its agents), or null. */
-export function exemptReason(state: PaseoState, ws: WorkspaceRecord, schedules: Map<string, string>): string | null {
+export function exemptReason(state: PaseoState, ws: WorkspaceRecord, schedules: Map<string, string>, workspaces: Map<string, string> = new Map()): string | null {
   if (ws.pinnedAt) return "pinned";
+  const named = workspaces.get(ws.id);
+  if (named !== undefined) return `schedule "${named}" creates tabs in this workspace`;
   const ids = new Set([...state.agents.filter((a) => a.workspaceId === ws.id).map((a) => a.id), ...workspaceMembers(state, ws.id).map((a) => a.id)]);
   for (const id of ids) {
     const name = schedules.get(id);
