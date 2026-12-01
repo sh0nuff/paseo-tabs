@@ -4,6 +4,7 @@
 
 - Restoring an archived workspace works on Paseo CLI 0.18.2, which no longer ships `dist/utils/client.js` and `daemon-target.js`. The restore now uses Paseo's public `@getpaseo/client` package (found in the CLI's `node_modules`, else the folder beside the CLI), connecting to the daemon address in `<paseo home>/config.json` with the CLI's client id and local credential. A missing package gives an error naming `PASEO_CLI_ROOT`.
 - The sweep and `auto-archive` no longer archive a workspace that a schedule creates tabs in. A schedule that has not completed or expired (active or paused) exempts every workspace it names, through `target.config.workspaceId` or a `wks_...` id in its prompt. A shared working folder alone exempts nothing. The reason reads `schedule "<name>" creates tabs in this workspace`.
+- Checked end to end on Paseo CLI 0.18.2: with a workspace archived, adding an item waiting on you through `pending.ts add` restored the workspace and its tab.
 
 ## 2.2.2
 
