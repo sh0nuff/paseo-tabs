@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { focusedAgentId, getLayoutHandle, narrowRightPlacement, openPendingPanel, pendingTabOpen, resolveLayoutHook } from "../client/layout-support.ts";
+import { visibleAgentId, focusedAgentId, getLayoutHandle, narrowRightPlacement, openPendingPanel, pendingTabOpen, resolveLayoutHook } from "../client/layout-support.ts";
 import { noteTargets } from "../client/pending-owner.ts";
 import type { LayoutSelection } from "../client/layout-types.ts";
 
@@ -103,4 +103,23 @@ test("noteTargets: focused other tab only, owner focused none, unknown keeps sib
   assert.deepEqual(noteTargets(live, "a", "a"), []);
   assert.deepEqual(noteTargets(live, "a", null), ["b", "c"]);
   assert.deepEqual(noteTargets(["a"], "a", null), []);
+});
+
+test("visibleAgentId: chat focused, panel focused beside one chat, two chats, none", () => {
+  assert.equal(visibleAgentId(state()), "agent-1");
+  const split = (tabs: LayoutSelection["tabs"], active: [string, string]) => ({
+    panes: [
+      { id: "p1", kind: "main" as const, tabIds: [], activeTabId: active[0] },
+      { id: "p2", kind: "main" as const, tabIds: [], activeTabId: active[1] },
+    ],
+    tabs,
+    focusedPaneId: "p2",
+    focusedTabId: "pend",
+  });
+  const pend = { id: "pend", paneId: "p2", panelId: "paseo-tabs/pending", params: {} };
+  assert.equal(visibleAgentId(split([agentTab("c1", "A"), pend], ["c1", "pend"])), "A");
+  assert.equal(visibleAgentId(split([agentTab("c1", "A"), agentTab("c2", "B", "p2"), pend], ["c1", "c2"])), null);
+  assert.equal(visibleAgentId(split([agentTab("c1", "A"), agentTab("c2", "A", "p2"), pend], ["c1", "c2"])), "A");
+  assert.equal(visibleAgentId(split([pend], ["pend", "pend"])), null);
+  assert.equal(visibleAgentId(null), null);
 });

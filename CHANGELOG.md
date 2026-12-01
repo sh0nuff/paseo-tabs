@@ -4,7 +4,7 @@
 
 - Needs Paseo with pull request #11328 (released after 0.18.2) for both items below; on older Paseo the plugin detects the missing layout API at run time and behaves as 2.2.3.
 - New setting "Where the Pending panel opens" (`panelPlacement`: Narrow column on the right, the default, or Paseo's default placement). When the panel opens by itself in a new workspace that has a single pane and no Pending panel yet, it opens as a quarter-width split on the right of the chat. Any failure falls back to the plain open.
-- A pick or "Mark done" on a card owned by another tab now sends the informational "for another tab" message only to the focused chat tab, none when the focused tab is the owner, and the owner's tab is not opened when it is already focused. When the focused tab is unknown (older Paseo, or a non-chat tab such as the panel has the focus), every other live tab is told as before.
+- A pick or "Mark done" on a card owned by another tab now sends the informational "for another tab" message only to the chat you are looking at (the focused chat tab, or, when the Pending panel has the focus, the one chat showing in the visible panes), none when that chat is the owner, and the owner's tab is not opened when it is already in front. With no chat or several showing, or on older Paseo, every other live tab is told as before.
 - New `client/layout-support.ts` (pure helpers), `client/use-layout-state.ts` and `client/layout-types.ts` (local types, no import of an SDK export that may not exist).
 
 ## 2.2.3

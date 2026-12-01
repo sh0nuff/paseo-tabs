@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { type PendingCard, pendingEnabled, pendingList, pendingPick, pendingSearch, pendingUnpick } from "../shared/pending-rpc.ts";
 import { waitingLabel } from "./pending-age.ts";
-import { focusedAgentId } from "./layout-support.ts";
+import { visibleAgentId } from "./layout-support.ts";
 import { noteTargets, shouldNavigateToOwner, showOwnerLine, siblingMessage } from "./pending-owner.ts";
 import { useLayoutState } from "./use-layout-state.ts";
 import { sendNow, sendPicked } from "./pending-send.ts";
@@ -17,8 +17,8 @@ export function PendingPanel({ theme, layout, workspaceId, navigation }: PluginW
   const checkEnabled = useRpc(pendingEnabled);
   const search = useRpc(pendingSearch);
   const queryClient = useQueryClient();
-  // The focused chat tab, when this Paseo reports it (pull request #11328); null otherwise.
-  const focusedId = focusedAgentId(useLayoutState(workspaceId));
+  // The chat being looked at, when this Paseo reports the layout (pull request #11328); null otherwise.
+  const focusedId = visibleAgentId(useLayoutState(workspaceId));
   const liveIds = useAgents({ where: (a) => a.workspaceId === workspaceId && a.status !== "closed" }).map((a) => a.id);
   // "sending": the send call is in flight. "sent": the message went out (shown for a few seconds).
   const [queued, setQueued] = useState<Record<string, "sending" | "sent" | undefined>>({});

@@ -9,6 +9,25 @@ export function focusedAgentId(state: LayoutSelection | null | undefined): strin
   return id === undefined || id === null || id === "" ? null : String(id);
 }
 
+/**
+ * The chat the user is looking at: the focused tab's agent when it is a chat tab, else (the panel
+ * or another non-chat tab has focus) the agent of the active tab of the visible main panes, only
+ * when exactly one distinct agent is showing. Null with none or several.
+ */
+export function visibleAgentId(state: LayoutSelection | null | undefined): string | null {
+  if (!state) return null;
+  const strict = focusedAgentId(state);
+  if (strict) return strict;
+  const ids = new Set<string>();
+  for (const pane of state.panes) {
+    if (pane.kind !== "main" || !pane.activeTabId) continue;
+    const tab = state.tabs.find((t) => t.id === pane.activeTabId);
+    const id = tab && tab.panelId === "paseo/agent" ? tab.params?.agentId : undefined;
+    if (id !== undefined && id !== null && id !== "") ids.add(String(id));
+  }
+  return ids.size === 1 ? [...ids][0] : null;
+}
+
 /** Whether a Pending panel tab is already open in the workspace (ours: bare "pending", or "<plugin>/pending"). */
 export function pendingTabOpen(state: LayoutSelection | null | undefined, pluginId?: string): boolean {
   if (!state) return false;
