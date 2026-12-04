@@ -76,7 +76,7 @@ test("openPendingPanel: right placement opens through the handle", async () => {
   const client = { workspaceLayout: () => ({ get: () => state(), open: (...a: unknown[]) => void opened.push(a) }) };
   openPendingPanel({ client, workspaceId: "w", panelPlacement: "right", fallback: () => void fell++ });
   await new Promise((r) => setTimeout(r, 0));
-  assert.deepEqual(opened, [[{ panelId: "pending" }, { placement: { type: "split", paneId: "p1", side: "right", size: 0.25 } }]]);
+  assert.deepEqual(opened, [[{ panelId: "pending" }, { placement: { type: "split", paneId: "p1", side: "right", size: 0.25 }, intent: "background" }]]);
   assert.equal(fell, 0);
 });
 
@@ -131,9 +131,10 @@ type H = {
   unsubbed: number;
   opened: unknown[][];
   moved: unknown[][];
+  focused: unknown[];
 };
-function fake(initial: LayoutSelection, opts: { openAddsTab?: "same-pane" | "none" } = {}) {
-  const h: H = { s: initial, listeners: [], unsubbed: 0, opened: [], moved: [] };
+function fake(initial: LayoutSelection, opts: { openAddsTab?: "same-pane" | "none"; stealFocus?: boolean; focusThrows?: boolean } = {}) {
+  const h: H = { s: initial, listeners: [], unsubbed: 0, opened: [], moved: [], focused: [] };
   const set = (s: LayoutSelection) => {
     h.s = s;
     [...h.listeners].forEach((l) => l());
@@ -152,9 +153,25 @@ function fake(initial: LayoutSelection, opts: { openAddsTab?: "same-pane" | "non
       if (opts.openAddsTab === "same-pane") {
         set({ ...h.s, tabs: [...h.s.tabs, { id: "tp", paneId: "p1", panelId: "paseo-tabs/pending", params: {} }] });
       }
+      if (opts.stealFocus) {
+        set({
+          ...h.s,
+          panes: [...h.s.panes, { id: "p2", kind: "main", tabIds: ["tp"], activeTabId: "tp" }],
+          tabs: [...h.s.tabs, { id: "tp", paneId: "p2", panelId: "paseo-tabs/pending", params: {} }],
+          focusedPaneId: "p2",
+          focusedTabId: "tp",
+        });
+      }
       return { tabId: "tp", paneId: "p1" };
     },
-    move: (...a: unknown[]) => void h.moved.push(a),
+    move: (...a: unknown[]) => {
+      h.moved.push(a);
+      if (opts.stealFocus) set({ ...h.s, focusedPaneId: "p2", focusedTabId: "tp" });
+    },
+    focus: (id: unknown) => {
+      if (opts.focusThrows) throw new Error("focus failed");
+      h.focused.push(id);
+    },
   };
   return { h, set, client: { workspaceLayout: () => handle } };
 }
@@ -172,7 +189,7 @@ test("openPendingPanel: layout fills in later, opens one split right, unsubscrib
   assert.equal(h.opened.length, 0, "a pane without a tab is not settled");
   set(state());
   await p;
-  assert.deepEqual(h.opened, [[{ panelId: "pending" }, { placement: QUARTER }]]);
+  assert.deepEqual(h.opened, [[{ panelId: "pending" }, { placement: QUARTER, intent: "background" }]]);
   assert.deepEqual(reports, ["waited-then-split-right"]);
   assert.equal(h.unsubbed, 1);
   assert.equal(h.listeners.length, 0);
@@ -233,4 +250,78 @@ test("openPendingPanel: a throwing move or report changes nothing", async () => 
   const h = (client.workspaceLayout() as unknown as { move: () => void });
   h.move = () => { throw new Error("no"); };
   await openPendingPanel({ client, workspaceId: "w", panelPlacement: "right", fallback: () => assert.fail("x"), report: () => { throw new Error("r"); }, settleMs: 20 });
+});
+
+// --- 2.3.2: keep the focus on the chat's pane ---
+const run = (f: ReturnType<typeof fake>, reports: string[]) =>
+  openPendingPanel({ client: f.client, workspaceId: "w", panelPlacement: "right", fallback: () => assert.fail("no fallback"), report: (o) => reports.push(o), settleMs: 50 });
+
+test("openPendingPanel: opens with intent background", async () => {
+  const f = fake(state());
+  await run(f, []);
+  assert.equal((f.h.opened[0][1] as { intent: string }).intent, "background");
+});
+
+test("openPendingPanel: focus stolen by the new pane goes back to the previous tab", async () => {
+  const f = fake(state(), { stealFocus: true });
+  const reports: string[] = [];
+  await run(f, reports);
+  assert.deepEqual(f.h.focused, ["t1"]);
+  assert.ok(reports.some((r) => r === "refocused-left: focusedPane=p2 pendingPane=p2"), reports.join("|"));
+});
+
+test("openPendingPanel: previous tab gone, the old pane's active tab gets the focus", async () => {
+  const s0 = state({ panes: [{ id: "p1", kind: "main", tabIds: ["t1", "t9"], activeTabId: "t9" }], tabs: [agentTab("t1", "a"), agentTab("t9", "b")], focusedTabId: "gone" });
+  const f = fake(s0, { stealFocus: true });
+  await run(f, []);
+  assert.deepEqual(f.h.focused, ["t9"]);
+});
+
+test("openPendingPanel: focus that stayed is left alone and reported focus-kept", async () => {
+  const f = fake(state());
+  const reports: string[] = [];
+  f.client.workspaceLayout().open = () => {
+    // new pane, focus stays
+    f.set({ ...f.h.s, panes: [...f.h.s.panes, { id: "p2", kind: "main", tabIds: ["tp"], activeTabId: "tp" }], tabs: [...f.h.s.tabs, { id: "tp", paneId: "p2", panelId: "paseo-tabs/pending", params: {} }] });
+    return { tabId: "tp", paneId: "p2" };
+  };
+  await run(f, reports);
+  assert.deepEqual(f.h.focused, []);
+  assert.ok(reports.includes("focus-kept: focusedPane=p1 pendingPane=p2"), reports.join("|"));
+});
+
+test("openPendingPanel: no previous focus does nothing", async () => {
+  const f = fake(state({ focusedPaneId: null, focusedTabId: null }), { stealFocus: true });
+  const reports: string[] = [];
+  await run(f, reports);
+  assert.deepEqual(f.h.focused, []);
+  assert.ok(!reports.some((r) => r.startsWith("refocused") || r.startsWith("focus-kept")));
+});
+
+test("openPendingPanel: the move path restores focus too", async () => {
+  const f = fake(state(), { openAddsTab: "same-pane" });
+  const h = f.client.workspaceLayout() as unknown as { move: (...a: unknown[]) => void; focus: (id: unknown) => void };
+  h.move = (...a: unknown[]) => {
+    f.h.moved.push(a);
+    f.set({
+      ...f.h.s,
+      panes: [{ id: "p1", kind: "main", tabIds: ["t1"], activeTabId: "t1" }, { id: "p2", kind: "main", tabIds: ["tp"], activeTabId: "tp" }],
+      tabs: f.h.s.tabs.map((t) => (t.id === "tp" ? { ...t, paneId: "p2" } : t)),
+      focusedPaneId: "p2",
+      focusedTabId: "tp",
+    });
+  };
+  h.focus = (id) => void f.h.focused.push(id);
+  const reports: string[] = [];
+  await run(f, reports);
+  assert.equal(f.h.moved.length, 1);
+  assert.ok(f.h.focused.length >= 1 && f.h.focused.every((x) => x === "t1"), String(f.h.focused));
+  assert.equal(f.h.focused.at(-1), "t1");
+  assert.ok(reports.includes("moved-to-right"));
+  assert.ok(reports.some((r) => r.startsWith("refocused-left")));
+});
+
+test("openPendingPanel: a throwing focus never throws out", async () => {
+  const f = fake(state(), { stealFocus: true, focusThrows: true });
+  await run(f, []);
 });

@@ -142,6 +142,52 @@ export function moveToRightIfBeside(handle: LayoutHandle): boolean {
   }
 }
 
+export interface FocusSnapshot {
+  tabId: string | null;
+  paneId: string | null;
+}
+
+/** The focused tab and pane right now, or empty values when the state cannot be read. */
+export function focusSnapshot(handle: LayoutHandle): FocusSnapshot {
+  try {
+    const s = handle.get();
+    return { tabId: s.focusedTabId ?? null, paneId: s.focusedPaneId ?? null };
+  } catch {
+    return { tabId: null, paneId: null };
+  }
+}
+
+const REFOCUS_TICK_MS = 30;
+
+/**
+ * After the Pending tab was opened or moved: when Paseo gave the focus to the pane holding it,
+ * puts the focus back on the tab (else the pane's active tab) that had it before, so a chat made
+ * next opens on the left. Skips when there was no previous focus. Returns the outcome text, or
+ * null when there was nothing to decide. Never throws.
+ */
+export async function restoreFocus(handle: LayoutHandle, before: FocusSnapshot): Promise<string | null> {
+  try {
+    if (!before.tabId && !before.paneId) return null;
+    await new Promise((r) => setTimeout(r, REFOCUS_TICK_MS));
+    const state = handle.get();
+    const pending = state.tabs.find((t) => t.panelId === "pending" || t.panelId.endsWith("/pending"));
+    if (!pending) return null;
+    const ids = `focusedPane=${state.focusedPaneId ?? "none"} pendingPane=${pending.paneId}`;
+    if (!state.focusedPaneId || state.focusedPaneId !== pending.paneId) return `focus-kept: ${ids}`;
+    let target: string | null = null;
+    if (before.tabId && state.tabs.some((t) => t.id === before.tabId && t.id !== pending.id)) target = before.tabId;
+    else {
+      const pane = state.panes.find((p) => p.id === before.paneId && p.id !== pending.paneId);
+      if (pane?.activeTabId) target = pane.activeTabId;
+    }
+    if (!target || typeof handle.focus !== "function") return null;
+    await handle.focus(target);
+    return `refocused-left: ${ids}`;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Opens the Pending panel in a narrow split on the right when the setting asks for it and this
  * Paseo can do it; any other case, or any failure, calls `fallback` (the plain openPanel). A new
@@ -183,6 +229,10 @@ export async function openPendingPanel(input: {
     report("no-layout-api");
     return;
   }
+  const refocus = async (before: FocusSnapshot) => {
+    const out = await restoreFocus(handle, before);
+    if (out) report(out);
+  };
   let waited = false;
   let reason = "";
   try {
@@ -198,9 +248,15 @@ export async function openPendingPanel(input: {
     const placement = narrowRightPlacement(state);
     if (placement) {
       try {
-        await handle.open({ panelId: "pending" }, { placement });
+        const before = focusSnapshot(handle);
+        await handle.open({ panelId: "pending" }, { placement, intent: "background" });
         report(waited ? "waited-then-split-right" : "split-right");
-        if (moveToRightIfBeside(handle)) report("moved-to-right");
+        await refocus(before);
+        const beforeMove = focusSnapshot(handle);
+        if (moveToRightIfBeside(handle)) {
+          report("moved-to-right");
+          await refocus(beforeMove);
+        }
         return;
       } catch {
         reason = "split open failed";
@@ -217,7 +273,13 @@ export async function openPendingPanel(input: {
   safeFallback();
   report(waited && reason.startsWith("no main pane") ? `gave-up: ${reason}` : `fallback-tab: ${reason}`);
   try {
-    if (await waitFor(handle, (s) => pendingTabOpen(s), Math.min(ms, 3000)) && moveToRightIfBeside(handle)) report("moved-to-right");
+    if (await waitFor(handle, (s) => pendingTabOpen(s), Math.min(ms, 3000))) {
+      const beforeMove = focusSnapshot(handle);
+      if (moveToRightIfBeside(handle)) {
+        report("moved-to-right");
+        await refocus(beforeMove);
+      }
+    }
   } catch {
     // ignore
   }

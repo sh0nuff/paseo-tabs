@@ -40,6 +40,7 @@ export interface LayoutHandle {
   /** Present from Paseo 0.19. */
   subscribe?(listener: (event: unknown) => void): () => void;
   move?(tabId: string, placement: LayoutPlacement): unknown;
+  focus?(tabId: string): unknown;
 }
 
 /** The part of the selected state the plugin reads. */

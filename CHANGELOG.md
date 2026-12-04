@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.3.2
+
+- Fix: opening the Pending panel in the right-hand split took the focus, so a chat created next opened in that narrow right pane beside Pending, leaving the left pane empty. The panel now opens with intent "background", and if the focus still ends up in the Pending pane (after the open, or after the move into the quarter split) it is put back on the tab, or that pane's active tab, that had it before. Reported through `autoopen.report` as `refocused-left` or `focus-kept`, with `focusedPane=<id> pendingPane=<id>`.
+
 ## 2.3.1
 
 - Fix: in a brand-new workspace the Pending panel opened as a second tab beside the chat instead of the quarter-width column on the right. It opened about 70 ms after creation, before the layout had a main pane or chat tab, so no split could be placed. The panel now waits for the layout to settle (subscribes to layout changes, up to 15 seconds, then proceeds with what exists), and after any open moves the Pending tab into a quarter split on the right if it still shares the only main pane with a chat. It never moves it with two or more main panes, with placement "Paseo's default", or when the panel was already open.
