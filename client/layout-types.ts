@@ -37,6 +37,9 @@ export type LayoutPlacement =
 export interface LayoutHandle {
   get(): LayoutState;
   open(target: { panelId: string; params?: Record<string, string | number> }, options?: { placement?: LayoutPlacement; intent?: string }): unknown;
+  /** Present from Paseo 0.19. */
+  subscribe?(listener: (event: unknown) => void): () => void;
+  move?(tabId: string, placement: LayoutPlacement): unknown;
 }
 
 /** The part of the selected state the plugin reads. */

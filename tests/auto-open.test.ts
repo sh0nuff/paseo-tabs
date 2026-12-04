@@ -61,3 +61,18 @@ test("client: opens once for a new workspace, not again on re-render or when cla
   assert.equal(await maybeOpenPanel({ ...input, workspaceId: "w4", createdAt: ago(30) }), false);
   assert.deepEqual(opened, ["w1"]);
 });
+
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join as pjoin } from "node:path";
+import { autoOpenReportHandler } from "../server/auto-open.ts";
+
+test("autoOpenReportHandler: appends JSON lines and caps the file", () => {
+  const path = pjoin(mkdtempSync(pjoin(tmpdir(), "ao-")), "sub", "auto-open.log");
+  for (let i = 0; i < 205; i++) assert.deepEqual(autoOpenReportHandler(path, "w1", `o${i}`, new Date(0), 200), { ok: true });
+  const lines = readFileSync(path, "utf8").trim().split("\n");
+  assert.equal(lines.length, 200);
+  assert.deepEqual(JSON.parse(lines[199]), { at: "1970-01-01T00:00:00.000Z", workspaceId: "w1", outcome: "o204" });
+  assert.equal(JSON.parse(lines[0]).outcome, "o5");
+  assert.deepEqual(autoOpenReportHandler(pjoin(path, "x", "auto-open.log"), "w", "o", new Date()), { ok: false });
+});

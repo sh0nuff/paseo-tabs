@@ -86,7 +86,7 @@ Find these in Paseo under Settings, Plugins, Tabs.
 |---|---|---|
 | Mode | Pending panel, or the 1.x TABS.md file (legacy) | Pending panel for a new install; TABS.md file for an install upgraded from 1.x, until you switch or migrate |
 | Archive finished workspaces | When every item in a workspace is closed, the tab ends its reply with "Nothing further waiting on you." and the workspace is archived about 10 minutes later. A new item waiting on you brings it back | Off (on for installs migrated from 1.x with the cut-over marker, until you turn it off) |
-| Where the Pending panel opens | "Narrow column on the right" opens the automatically opened panel as a quarter-width column beside the chat, in a workspace with a single pane. "Paseo's default placement" opens it as another tab. Needs Paseo with pull request #11328 | Narrow column on the right |
+| Where the Pending panel opens | "Narrow column on the right" opens the automatically opened panel as a quarter-width column beside the chat, in a workspace with a single pane; in a new workspace it waits up to 15 seconds for the chat tab to exist, and how each open ended is logged in `<state>/paseo-tabs/auto-open.log` (last 200 lines). "Paseo's default placement" opens it as another tab. Needs Paseo with pull request #11328 | Narrow column on the right |
 | Open the Pending panel in new workspaces | Opens the panel once in each workspace created in the last 10 minutes, on any device. Pending panel mode only | On |
 | Status dots | The coloured dot on each workspace's sidebar line | On |
 | Shorten long names | Shortened display names; the names in Paseo stay as they are | On |

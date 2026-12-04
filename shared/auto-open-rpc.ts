@@ -10,3 +10,10 @@ export const panelOpenClaim = defineRpc({
   input: z.object({ workspaceId: z.string() }),
   output: z.object({ claimed: z.boolean() }),
 });
+
+/** Diagnostics: the client says how opening the panel in a new workspace ended; the server logs it. */
+export const autoOpenReport = defineRpc({
+  name: "autoopen.report",
+  input: z.object({ workspaceId: z.string(), outcome: z.string() }),
+  output: z.object({ ok: z.boolean() }),
+});

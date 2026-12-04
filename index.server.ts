@@ -20,8 +20,8 @@ import { displaySettings } from "./shared/settings.ts";
 import { oneTabFor, autoArchiveFor, modeFor, savedSettings } from "./server/install-state.mjs";
 import { buildRule } from "./server/rules.mjs";
 import { pendingEnabled, pendingList, pendingPick, pendingSearch, pendingUnpick } from "./shared/pending-rpc.ts";
-import { panelOpenClaim } from "./shared/auto-open-rpc.ts";
-import { panelOpenClaimHandler, openedPath } from "./server/auto-open.ts";
+import { autoOpenReport, panelOpenClaim } from "./shared/auto-open-rpc.ts";
+import { autoOpenLogPath, autoOpenReportHandler, panelOpenClaimHandler, openedPath } from "./server/auto-open.ts";
 import { tabsStateDir } from "./server/install-state.mjs";
 import { pendingActivity } from "./shared/activity-rpc.ts";
 import { tabsLines, tabsList } from "./shared/tabs-rpc.ts";
@@ -104,6 +104,7 @@ export default function contribute(server: PluginServerContext) {
   server.handle(pendingUnpick, ({ workspaceId, agentId, letter }) => pendingUnpickHandler(store, workspaceId, agentId, letter));
   server.handle(pendingEnabled, () => pendingEnabledHandler(store, saved()));
   server.handle(panelOpenClaim, ({ workspaceId }) => panelOpenClaimHandler(openedPath(tabsStateDir(process.env)), workspaceId, pendingOn(), new Date()));
+  server.handle(autoOpenReport, ({ workspaceId, outcome }) => autoOpenReportHandler(autoOpenLogPath(tabsStateDir(process.env)), workspaceId, outcome, new Date()));
   server.handle(pendingSearch, ({ query }) => pendingSearchHandler(store, home, query));
   server.handle(pendingActivity, ({ agentId, draftLength }) => pendingActivityHandler(store, agentId, draftLength, new Date()));
 

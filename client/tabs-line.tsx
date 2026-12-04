@@ -4,7 +4,7 @@ import { useEffect, useMemo } from "react";
 import { Text, View } from "react-native";
 import { displaySettings } from "../shared/settings.ts";
 import { tabsLines } from "../shared/tabs-rpc.ts";
-import { panelOpenClaim } from "../shared/auto-open-rpc.ts";
+import { autoOpenReport, panelOpenClaim } from "../shared/auto-open-rpc.ts";
 import { maybeOpenPanel } from "./auto-open.ts";
 import { DraftActivity } from "./use-draft-activity.tsx";
 import { lineView } from "./line-view.ts";
@@ -27,12 +27,13 @@ export function TabsLine({ theme, workspaceId }: PluginWorkspaceRowBadgeItemProp
 
   // This row is always mounted, so it is where a new workspace is noticed: the panel opens in it once.
   const claim = useRpc(panelOpenClaim);
+  const report = useRpc(autoOpenReport);
   const createdAt = useWorkspace(workspaceId, (w) => w.createdAt);
   const autoOpen = settings.status === "ready" ? settings.values.autoOpenPanel : undefined;
   const placement = settings.status === "ready" ? settings.values.panelPlacement : undefined;
   const settingsReady = settings.status === "ready";
   useEffect(() => {
-    if (settingsReady) void maybeOpenPanel({ workspaceId, createdAt, autoOpenPanel: autoOpen, panelPlacement: placement, now: new Date(), claim });
+    if (settingsReady) void maybeOpenPanel({ workspaceId, createdAt, autoOpenPanel: autoOpen, panelPlacement: placement, now: new Date(), claim, report });
   }, [workspaceId, createdAt, autoOpen, settingsReady]);
 
   const view = lineView(query.data?.lines, workspaceId, dots, colours);

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.3.1
+
+- Fix: in a brand-new workspace the Pending panel opened as a second tab beside the chat instead of the quarter-width column on the right. It opened about 70 ms after creation, before the layout had a main pane or chat tab, so no split could be placed. The panel now waits for the layout to settle (subscribes to layout changes, up to 15 seconds, then proceeds with what exists), and after any open moves the Pending tab into a quarter split on the right if it still shares the only main pane with a chat. It never moves it with two or more main panes, with placement "Paseo's default", or when the panel was already open.
+- New diagnostics: the client reports how each automatic open ended (`split-right`, `waited-then-split-right`, `fallback-tab`, `moved-to-right`, `no-layout-api`, `already-open`, `gave-up: <reason> panes=N tabs=M`) through the RPC `autoopen.report`; the server appends one JSON line per report to `<state>/paseo-tabs/auto-open.log`, keeping the last 200. A failed report never affects opening.
+
 ## 2.3.0
 
 - Needs Paseo with pull request #11328 (released after 0.18.2) for both items below; on older Paseo the plugin detects the missing layout API at run time and behaves as 2.2.3.

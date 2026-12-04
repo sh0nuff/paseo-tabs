@@ -9,8 +9,8 @@ import { setPanelOpener } from "./client/auto-open.ts";
 
 export default function contribute(client: PluginClientContext) {
   // The workspace row badge below has no client of its own; it opens the panel through this one.
-  setPanelOpener((workspaceId, panelPlacement) =>
-    openPendingPanel({ client, workspaceId, panelPlacement, fallback: () => client.openPanel("pending", { workspaceId }) }),
+  setPanelOpener((workspaceId, panelPlacement, report) =>
+    void openPendingPanel({ client, workspaceId, panelPlacement, report, fallback: () => client.openPanel("pending", { workspaceId }) }),
   );
   client.addWorkspacePanel({
     id: "tabs",

@@ -123,3 +123,114 @@ test("visibleAgentId: chat focused, panel focused beside one chat, two chats, no
   assert.equal(visibleAgentId(split([pend], ["pend", "pend"])), null);
   assert.equal(visibleAgentId(null), null);
 });
+
+// --- 2.3.1: wait for the layout, verify placement, report ---
+type H = {
+  s: LayoutSelection;
+  listeners: Array<() => void>;
+  unsubbed: number;
+  opened: unknown[][];
+  moved: unknown[][];
+};
+function fake(initial: LayoutSelection, opts: { openAddsTab?: "same-pane" | "none" } = {}) {
+  const h: H = { s: initial, listeners: [], unsubbed: 0, opened: [], moved: [] };
+  const set = (s: LayoutSelection) => {
+    h.s = s;
+    [...h.listeners].forEach((l) => l());
+  };
+  const handle = {
+    get: () => h.s,
+    subscribe: (l: () => void) => {
+      h.listeners.push(l);
+      return () => {
+        h.unsubbed++;
+        h.listeners = h.listeners.filter((x) => x !== l);
+      };
+    },
+    open: (...a: unknown[]) => {
+      h.opened.push(a);
+      if (opts.openAddsTab === "same-pane") {
+        set({ ...h.s, tabs: [...h.s.tabs, { id: "tp", paneId: "p1", panelId: "paseo-tabs/pending", params: {} }] });
+      }
+      return { tabId: "tp", paneId: "p1" };
+    },
+    move: (...a: unknown[]) => void h.moved.push(a),
+  };
+  return { h, set, client: { workspaceLayout: () => handle } };
+}
+const empty = (): LayoutSelection => ({ panes: [], tabs: [], focusedPaneId: null, focusedTabId: null });
+const QUARTER = { type: "split", paneId: "p1", side: "right", size: 0.25 };
+
+test("openPendingPanel: layout fills in later, opens one split right, unsubscribes", async () => {
+  const { h, set, client } = fake(empty());
+  const reports: string[] = [];
+  const p = openPendingPanel({ client, workspaceId: "w", panelPlacement: "right", fallback: () => assert.fail("no fallback"), report: (o) => reports.push(o), settleMs: 2000 });
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(h.opened.length, 0);
+  set({ ...empty(), panes: [{ id: "p1", kind: "main", tabIds: [], activeTabId: null }], focusedPaneId: "p1" });
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(h.opened.length, 0, "a pane without a tab is not settled");
+  set(state());
+  await p;
+  assert.deepEqual(h.opened, [[{ panelId: "pending" }, { placement: QUARTER }]]);
+  assert.deepEqual(reports, ["waited-then-split-right"]);
+  assert.equal(h.unsubbed, 1);
+  assert.equal(h.listeners.length, 0);
+});
+
+test("openPendingPanel: layout never fills in: fallback once, gave-up report, no crash", async () => {
+  const { h, client } = fake(empty());
+  const reports: string[] = [];
+  let fell = 0;
+  await openPendingPanel({ client, workspaceId: "w", panelPlacement: "right", fallback: () => void fell++, report: (o) => reports.push(o), settleMs: 20 });
+  assert.equal(fell, 1);
+  assert.equal(h.opened.length, 0);
+  assert.match(reports[0], /^gave-up: no main pane panes=0 tabs=0$/);
+  assert.equal(h.unsubbed, 2, "both waits unsubscribe");
+});
+
+test("openPendingPanel: fallback tab landing in the chat's pane is moved to a quarter split", async () => {
+  const two = state({ panes: [{ id: "p1", kind: "main", tabIds: ["t1"], activeTabId: "t1" }, { id: "p2", kind: "main", tabIds: [], activeTabId: null }] });
+  const { h, set, client } = fake(two);
+  // fallback adds the pending tab in p1, then the second pane goes away: only one main pane remains
+  const reports: string[] = [];
+  await openPendingPanel({
+    client, workspaceId: "w", panelPlacement: "right", settleMs: 50, report: (o) => reports.push(o),
+    fallback: () => set(state({ tabs: [agentTab("t1", "a"), { id: "tp", paneId: "p1", panelId: "pending", params: {} }] })),
+  });
+  assert.deepEqual(h.moved, [["tp", QUARTER]]);
+  assert.ok(reports.includes("moved-to-right"));
+});
+
+test("openPendingPanel: split open that still lands beside the chat is moved", async () => {
+  const { h, client } = fake(state(), { openAddsTab: "same-pane" });
+  await openPendingPanel({ client, workspaceId: "w", panelPlacement: "right", fallback: () => assert.fail("no fallback"), settleMs: 50 });
+  assert.deepEqual(h.moved, [["tp", QUARTER]]);
+});
+
+test("openPendingPanel: two main panes, default placement, or Pending already open never move", async () => {
+  const pend = { id: "tp", paneId: "p1", panelId: "pending", params: {} };
+  const twoPanes = state({ panes: [{ id: "p1", kind: "main", tabIds: ["t1", "tp"], activeTabId: "t1" }, { id: "p2", kind: "main", tabIds: [], activeTabId: null }], tabs: [agentTab("t1", "a"), pend] });
+  const a = fake(twoPanes);
+  await openPendingPanel({ client: a.client, workspaceId: "w", panelPlacement: "right", fallback: () => assert.fail("not open again"), settleMs: 20 });
+  assert.equal(a.h.moved.length + a.h.opened.length, 0);
+
+  const b = fake(state({ tabs: [agentTab("t1", "a"), pend] }));
+  let fell = 0;
+  const rep: string[] = [];
+  await openPendingPanel({ client: b.client, workspaceId: "w", panelPlacement: "default", fallback: () => void fell++, report: (o) => rep.push(o), settleMs: 20 });
+  assert.equal(fell, 1);
+  assert.equal(b.h.moved.length, 0);
+
+  const c = fake(state({ tabs: [agentTab("t1", "a"), pend] }));
+  await openPendingPanel({ client: c.client, workspaceId: "w", panelPlacement: "right", fallback: () => assert.fail("already open"), report: (o) => rep.push(o), settleMs: 20 });
+  assert.equal(c.h.opened.length + c.h.moved.length, 0);
+  assert.ok(rep.includes("already-open"));
+});
+
+test("openPendingPanel: a throwing move or report changes nothing", async () => {
+  const { client } = fake(state(), { openAddsTab: "same-pane" });
+  const h = (client.workspaceLayout() as unknown as { move: () => void });
+  h.move = () => { throw new Error("no"); };
+  await openPendingPanel({ client, workspaceId: "w", panelPlacement: "right", fallback: () => assert.fail("x"), report: () => { throw new Error("r"); }, settleMs: 20 });
+});
