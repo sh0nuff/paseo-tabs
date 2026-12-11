@@ -85,7 +85,7 @@ To hand work to another tab, find it with \`pending_find\` (live tabs, and ones 
 
 An item waiting on the user goes into the panel with \`pending_add\` the moment it comes up, even if an older rule or skill says to put it somewhere else. If a new request from the user conflicts with an older rule or skill, say so and ask which wins.
 
-A message starting \`Picked from the panel:\` means the user chose that item. Restate it (what it is, the action, about N min) and start on it together.
+A message starting \`Picked from the panel:\` means the user chose that item. Restate it (what it is, the action, about N min) at the top of your final message of the turn, after your tool calls, and start on it together. Write no text before tool calls, because the app folds it away.
 
 A message starting \`Done from the panel:\` means the user has finished that item. Check what you can cheaply (a file, a log, a version), close it with \`pending_done\` and a short note, say in one line what finished, then offer the remaining waiting items as a pick-one question with the recommended one first. If your check shows it is not done, say what you found and keep it open.
 
